@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { CountDown } from "@/components/CountDown";
@@ -179,6 +180,33 @@ export default function Home() {
                 </span>
               </figcaption>
             </figure>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" id="why" aria-labelledby="why-title">
+          <div className="container">
+            <div className="why-grid">
+              <figure className="why-photo">
+                <Image
+                  src="/why-bill.jpg"
+                  width={800}
+                  height={1017}
+                  sizes="(max-width: 60rem) 100vw, 480px"
+                  alt="A phone photo of a printed 18-line hospital bill, made for testing"
+                />
+                <figcaption>Test bill, phone photo. Live run: 18 of 18 lines, 17 of 17 quotes, payout equal to the hand check.</figcaption>
+              </figure>
+              <div className="why-copy">
+                <h2 id="why-title">A calculator needs clean numbers. Discharge gives you this.</h2>
+                <ol className="why-list">
+                  <li><b>Reads the mess</b><span>PDF or phone photo, any layout. 57 of 57 lines in our reading test.</span></li>
+                  <li><b>Finds the rule</b><span>Which of {STANDARD_ITEMS.length} standard list items, which clause of your wording.</span></li>
+                  <li><b>Asks, never guesses</b><span>No day count on the bill? It asks you.</span></li>
+                  <li><b>Proves each cut</b><span>Every quote checked word for word. Clauses that disagree: both payouts.</span></li>
+                </ol>
+                <p className="muted">Then plain code does the arithmetic, exact to the paisa.</p>
+              </div>
             </div>
           </div>
         </section>

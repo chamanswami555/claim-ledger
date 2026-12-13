@@ -13,6 +13,17 @@ Add the hospital bill and the policy wording. Claim Ledger predicts each deducti
 
 It is built for families in India who wait at the billing desk on the day of discharge and find out the cuts only after the insurer replies.
 
+## Why an agent, not a calculator
+
+With clean numbers, the settlement is plain arithmetic, and plain code does it here. At discharge there are no clean numbers. There is a printed bill or a phone photo in the hospital's own layout, and a policy wording that differs by insurer (26 and 49 pages for the two we tested). The work is in the reading:
+
+- **Read the bill.** Lines, amounts, days and room rent from a PDF or a tilted phone photo. Result: 57 of 57 lines in the [reading test](eval/reading).
+- **Find the rule.** Match each line to the 146 standard list items and find the clause in this wording that sets each limit.
+- **Ask, do not guess.** If a fact that changes the money is missing, it asks one question.
+- **Prove each cut.** Each clause comes as an exact quote, and code checks each quote against the wording. When two clauses disagree, it shows both payouts (it found one in a real Oriental wording: clause 3.1 A(a) against 5.31).
+
+Then the engine computes every rupee in paise. The model never does the arithmetic.
+
 ## What it does
 
 - **Reads the bill and the policy.** Bill lines, room rent per day, the sum insured, room and ICU limits, sub-limits, co-pay and the deductible. Each policy term comes with the exact words of its clause.
