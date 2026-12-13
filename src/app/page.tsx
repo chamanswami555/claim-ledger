@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import { CountDown } from "@/components/CountDown";
 import { Workbench } from "@/components/Workbench";
 import { BRAND } from "@/lib/brand";
 import { CIRCULAR, DISCHARGE_RIGHTS, ESCALATION } from "@/lib/engine/letters";
@@ -10,6 +12,10 @@ import { getSample } from "@/lib/samples/cases";
 import { ledgerRows } from "@/lib/view/ledger";
 
 const HERO_ROWS = ["b1", "b2", "b11", "b13", "b23"];
+
+/** The hero timeline. Keep these equal to --hero-cuts-at and --hero-cut-step in globals.css. */
+const HERO_CUTS_AT_MS = 1100;
+const HERO_CUT_STEP_MS = 260;
 
 /** The public address, for the MCP snippet. */
 const SITE_URL = "https://claim-ledger-alpha.vercel.app";
@@ -44,11 +50,13 @@ function heroData() {
   const shownBilled = rows.reduce((t, r) => t + r.billedPaise, 0);
   const shownPayable = rows.reduce((t, r) => t + r.payablePaise, 0);
   const otherLines = s.lines.length - rows.length;
-  return { s, rows, shownBilled, shownPayable, otherLines };
+  const cutOrder = rows.filter((r) => r.payablePaise < r.billedPaise).map((r) => r.id);
+  return { s, rows, shownBilled, shownPayable, otherLines, cutOrder };
 }
 
 export default function Home() {
-  const { s, rows, otherLines } = heroData();
+  const { s, rows, otherLines, cutOrder } = heroData();
+  const totalAtMs = HERO_CUTS_AT_MS + cutOrder.length * HERO_CUT_STEP_MS + 200;
   return (
     <>
       <header className="topbar">
@@ -129,27 +137,38 @@ export default function Home() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => {
+                    {rows.map((r, i) => {
                       const cut = r.payablePaise < r.billedPaise;
+                      const c = cut ? cutOrder.indexOf(r.id) : 0;
                       return (
-                        <tr key={r.id} className={`${cut ? "cut" : ""} ${r.id === "b1" ? "point" : ""}`}>
+                        <tr
+                          key={r.id}
+                          className={`${cut ? "cut" : ""} ${r.id === "b1" ? "point" : ""}`}
+                          style={{ "--i": i, "--c": c } as CSSProperties}
+                        >
                           <td>
                             <div className="desc">{r.description.replace(/ - Deluxe single room, incl\. nursing \(Rs\. 7,500 per day\)/, ", deluxe single")}</div>
                             {cut && (
                               <div className="why">
-                                {r.notes[0].replace(/ \(List [IV]+\)(:.*)?$/, "")}, {r.refs[0].replace("Annexure I, ", "")}
+                                <span className="clause">
+                                  {r.notes[0].replace(/ \(List [IV]+\)(:.*)?$/, "")}, {r.refs[0].replace("Annexure I, ", "")}
+                                </span>
                               </div>
                             )}
                           </td>
-                          <td className="num">{formatINR(r.billedPaise)}</td>
+                          <td className="num">
+                            <span className="amt">{formatINR(r.billedPaise)}</span>
+                          </td>
                           <td className="num payable">{formatINR(r.payablePaise)}</td>
                         </tr>
                       );
                     })}
-                    <tr className="total">
+                    <tr className="total" style={{ "--n": cutOrder.length } as CSSProperties}>
                       <td>All {s.lines.length} lines</td>
                       <td className="num">{formatINR(s.billTotalPaise)}</td>
-                      <td className="num">{formatINR(s.payablePaise)}</td>
+                      <td className="num">
+                        <CountDown from={s.billTotalPaise} to={s.payablePaise} delayMs={totalAtMs} durationMs={1400} />
+                      </td>
                     </tr>
                   </tbody>
                 </table>

@@ -344,6 +344,29 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
   .ledger-stack tbody td:first-child { grid-column: 1 / -1; }
   .ledger-stack tbody td:not(:first-child) { border-top: 0; padding-top: 0; }
   .ledger-stack tbody td:nth-last-child(2) { grid-column: 2; }
+  .ledger-stack tr.point { background: var(--color-cut-soft); box-shadow: inset 3px 0 0 var(--color-cut); }
+  .ledger-stack tr.point td { background: none; }
+  .ledger-stack tr.point td:first-child { box-shadow: none; }
+  .ledger-stack tr.point td:not(:first-child) { padding-right: var(--space-sm); }
 }
 .result .sheet { border: var(--rule-hair) solid var(--color-rule); }
 .mcp-endpoint { white-space: pre; overflow-x: auto; }
+
+/* The hero bill is checked as you watch: lines arrive, cut lines are struck, the clause shows, the total falls. Times match HERO_CUTS_AT_MS and HERO_CUT_STEP_MS in page.tsx. */
+.hero-sheet { --hero-row-step: 120ms; --hero-cuts-at: 1100ms; --hero-cut-step: 260ms; }
+.hero-sheet .ledger td .amt { position: relative; display: inline-block; }
+.hero-sheet .ledger tr.cut td .amt { color: var(--color-muted); }
+.hero-sheet .ledger tr.cut td .amt::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 2px; background: var(--color-cut); transform-origin: left center; }
+.hero-sheet .ledger .clause { display: inline-block; margin-top: var(--space-3xs); padding: var(--space-3xs) var(--space-xs); background: var(--color-cut-soft); color: var(--color-cut); }
+.hero-sheet .ledger tr.point .clause { background: var(--color-sheet); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-sheet .ledger tbody tr { animation: hero-row var(--dur-long) var(--ease-out) both; animation-delay: calc(200ms + var(--i, 0) * var(--hero-row-step)); }
+  .hero-sheet .ledger tr.cut td .amt::after { animation: hero-strike 360ms var(--ease-out) both; animation-delay: calc(var(--hero-cuts-at) + var(--c) * var(--hero-cut-step)); }
+  .hero-sheet .ledger tr.cut .clause,
+  .hero-sheet .ledger tr.cut td.payable { animation: hero-show var(--dur-short) var(--ease-out) both; animation-delay: calc(var(--hero-cuts-at) + var(--c) * var(--hero-cut-step) + 200ms); }
+  .hero-sheet .ledger tbody tr.total { animation-delay: calc(var(--hero-cuts-at) + var(--n) * var(--hero-cut-step)); }
+}
+@keyframes hero-row { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes hero-strike { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes hero-show { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
