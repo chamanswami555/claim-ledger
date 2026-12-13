@@ -71,7 +71,12 @@ describe("letter to the insurer", () => {
   });
 
   it("is null when nothing is cut", () => {
-    const whole = { ...settlement, payablePaise: settlement.billTotalPaise };
+    const whole = { ...settlement, payablePaise: settlement.billTotalPaise, findings: [] };
     expect(insurerLetter(whole, { policyName: "P" }, { conflicts: [], unconfirmedTerms: [] })).toBeNull();
+  });
+
+  it("is null when the only deduction is the hospital's discount", () => {
+    const discountOnly = { ...settlement, findings: settlement.findings.slice(0, 1).map((f) => ({ ...f, code: "HOSPITAL_DISCOUNT" as const })) };
+    expect(insurerLetter(discountOnly, { policyName: "P" }, { conflicts: [], unconfirmedTerms: [] })).toBeNull();
   });
 });

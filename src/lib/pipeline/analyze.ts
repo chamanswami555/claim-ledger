@@ -14,6 +14,14 @@ import { CGHS_SOURCE, PRICE_FACTOR, cghsPriceCheck, type PriceFlag } from "../ru
 import { sealState } from "../server/resume";
 import { missingFacts, type DraftPolicy, type Question } from "./questions";
 
+/** The bill lines against the total printed on the bill: set when they differ by a rupee or more. */
+export function totalMismatchOf(bill: Bill): { linesPaise: number; printedPaise: number } | undefined {
+  if (!bill.printedTotal) return undefined;
+  const linesPaise = bill.lines.reduce((t, l) => t + toPaise(l.amount), 0);
+  const printedPaise = toPaise(bill.printedTotal);
+  return Math.abs(linesPaise - printedPaise) >= 100 ? { linesPaise, printedPaise } : undefined;
+}
+
 export type StepId = "bill" | "policy" | "ask" | "quotes" | "lists" | "prices" | "money" | "wording" | "whatif" | "summary";
 export type StepStatus = "running" | "done" | "skipped" | "warn" | "error";
 
@@ -50,6 +58,8 @@ export interface AnalysisResult {
   roomWhatIf: { youPayPaise: number; payablePaise: number; costOfRoomPaise: number } | null;
   /** Policy terms that drive a cut in this result but whose quote was not found in the wording. */
   unconfirmedTerms: string[];
+  /** Set when the bill lines do not add up to the total printed on the bill. */
+  totalMismatch?: { linesPaise: number; printedPaise: number };
   /** Bill lines whose head the fixed rules changed from the model's reading. */
   headChanges: HeadChange[];
   /** Models that answered, when the AI read the documents. */
@@ -246,14 +256,21 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
     }
     models.add(b.value.model);
     ({ bill, changes: headChanges } = applyHeadRules(b.value.bill));
+    // The lines must add up to the total printed on the bill. If they do not, a line was misread or missed.
+    const linesPaise = bill.lines.reduce((t, l) => t + toPaise(l.amount), 0);
+    const printedPaise = bill.printedTotal ? toPaise(bill.printedTotal) : null;
+    const totalMismatch = totalMismatchOf(bill);
+    const totalNote =
+      printedPaise === null ? "" : totalMismatch ? ` The bill prints ${formatINR(printedPaise)}: the lines do not add up to it.` : " Equal to the total printed on the bill.";
+    const discountNote = bill.discount ? ` Hospital discount ${formatINR(toPaise(bill.discount))}.` : "";
     emit({
       type: "step",
       id: "bill",
-      status: b.value.isItemised && b.value.model === MODEL ? "done" : "warn",
+      status: b.value.isItemised && b.value.model === MODEL && !totalMismatch ? "done" : "warn",
       title: "Read the hospital bill",
       detail: `${
         b.value.isItemised
-          ? `${bill.lines.length} lines, total ${formatINR(bill.lines.reduce((t, l) => t + toPaise(l.amount), 0))}.`
+          ? `${bill.lines.length} lines, total ${formatINR(linesPaise)}.${totalNote}${discountNote}`
           : "This bill is not itemised. Ask the hospital for the itemised final bill: item checks need it."
       }${headNote(headChanges)} ${modelNote(b.value.model)}`,
     });
@@ -462,6 +479,7 @@ async function computeAndReport(ctx: PausedCheck, answers: string[], emit: Emit,
       wordingConflicts: conflicts,
       roomWhatIf: whatIf,
       unconfirmedTerms,
+      ...(totalMismatchOf(bill) ? { totalMismatch: totalMismatchOf(bill) } : {}),
       headChanges,
       models: [...models],
       answers,

@@ -200,7 +200,7 @@ export default function Home() {
               <div className="why-copy">
                 <h2 id="why-title">A calculator needs clean numbers. Discharge gives you this.</h2>
                 <ol className="why-list">
-                  <li><b>Reads the mess</b><span>PDF or phone photo, any layout. 57 of 57 lines in our reading test.</span></li>
+                  <li><b>Reads the mess</b><span>PDF or phone photo, any layout. 57 of 57 lines on our test bills, 11 of 11 on an outside specimen.</span></li>
                   <li><b>Finds the rule</b><span>Which of {STANDARD_ITEMS.length} standard list items, which clause of your wording.</span></li>
                   <li><b>Asks, never guesses</b><span>No day count on the bill? It asks you.</span></li>
                   <li><b>Proves each cut</b><span>Every quote checked word for word. Clauses that disagree: both payouts.</span></li>

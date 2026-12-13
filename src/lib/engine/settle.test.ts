@@ -197,4 +197,19 @@ describe("computeSettlement, proportionate deduction never reaches the head othe
     expect(s.lines.find((l) => l.line.id === "r")!.payablePaise).toBe(paise(6000));
     expect(s.payablePaise).toBe(paise(6000 + 10000));
   });
+  it("never pays more than the bill after the hospital's discount", () => {
+    const policy: PolicyTerms = { ...olderWording, copayPercent: 0, proportionate: { ...olderWording.proportionate, applies: false } };
+    const bill: Bill = {
+      discount: 500,
+      lines: [
+        { id: "r", description: "Ward bed", category: "room", amount: 3600, days: 3 },
+        { id: "s", description: "Surgeon fee", category: "surgeon_fees", amount: 18000 },
+      ],
+    };
+    // Bill 21,600, nothing cut, discount 500: the insurer pays 21,100 and the family pays nothing.
+    const s = computeSettlement(bill, policy);
+    expect(s.payablePaise).toBe(paise(21100));
+    expect(s.youPayPaise).toBe(0);
+    expect(s.findings.map((f) => f.code)).toEqual(["HOSPITAL_DISCOUNT"]);
+  });
 });

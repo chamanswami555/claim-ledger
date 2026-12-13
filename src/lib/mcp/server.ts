@@ -41,6 +41,7 @@ function done(r: AnalysisResult, steps: string[]) {
   return {
     status: "done" as const,
     bill_total: formatINR(s.billTotalPaise),
+    hospital_discount: formatINR(s.discountPaise),
     insurer_likely_pays: formatINR(s.payablePaise),
     family_pays: formatINR(s.youPayPaise),
     hospital_can_remove: formatINR(s.removablePaise),

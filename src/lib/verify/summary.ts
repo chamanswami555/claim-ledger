@@ -14,6 +14,7 @@ export function allowedFigures(s: Settlement): Set<string> {
     s.youPayPaise - s.removablePaise,
     ...s.findings.map((f) => f.amountPaise),
   ];
+  if (s.discountPaise > 0) values.push(s.discountPaise, s.billTotalPaise - s.discountPaise);
   if (s.room) values.push(s.room.eligiblePerDayPaise, s.room.actualPerDayPaise);
   // Group totals per reason code are also legitimate figures.
   const byCode = new Map<string, number>();

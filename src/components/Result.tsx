@@ -23,6 +23,11 @@ export function Result({ result }: { result: AnalysisResult }) {
         <div>
           <div className="figure-label">Hospital bill</div>
           <div className="figure-value">{formatINR(s.billTotalPaise)}</div>
+          {s.discountPaise > 0 && (
+            <div className="figure-label">
+              {formatINR(s.billTotalPaise - s.discountPaise)} after the hospital&rsquo;s discount of {formatINR(s.discountPaise)}
+            </div>
+          )}
         </div>
         <div>
           <div className="figure-label">Insurer likely pays</div>
@@ -33,6 +38,13 @@ export function Result({ result }: { result: AnalysisResult }) {
           <div className="figure-value accent">{formatINR(s.youPayPaise)}</div>
         </div>
       </div>
+
+      {result.totalMismatch && (
+        <p className="caution" role="note">
+          The bill lines add up to {formatINR(result.totalMismatch.linesPaise)}, but the bill prints a total of {formatINR(result.totalMismatch.printedPaise)}. A line may be misread
+          or missing. Check the lines in the ledger against the bill before you rely on the figures.
+        </p>
+      )}
 
       {result.unconfirmedTerms.length > 0 && (
         <p className="caution" role="note">

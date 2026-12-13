@@ -66,7 +66,8 @@ export interface InsurerLetterInput {
  * term could not be found in the wording. Built by code from the engine result. Null when nothing is cut.
  */
 export function insurerLetter(s: Settlement, ctx: LetterContext, input: InsurerLetterInput): string | null {
-  const cut = s.billTotalPaise - s.payablePaise;
+  // The hospital's discount is not a deduction to question, so it is left out.
+  const cut = s.findings.filter((f) => f.code !== "HOSPITAL_DISCOUNT").reduce((t, f) => t + f.amountPaise, 0);
   if (cut <= 0) return null;
   const policy = `"${ctx.policyName}"${ctx.policyUin ? ` (UIN ${ctx.policyUin})` : ""}`;
   const parts: string[] = [

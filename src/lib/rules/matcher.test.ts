@@ -53,3 +53,9 @@ describe("matchStandardItem", () => {
     expect(matchStandardItem(text)?.item.id ?? null).toBe(expected);
   });
 });
+
+describe("admission and registration", () => {
+  it("matches the line as printed on a third-party specimen bill", () => {
+    expect(matchStandardItem("Admission and registration")?.item.id).toBe("L4-01");
+  });
+});

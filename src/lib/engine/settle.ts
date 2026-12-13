@@ -389,6 +389,23 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms, opts: SettleO
     net = siPaise;
   }
 
+  // 5. The insurer never pays more than the bill after the hospital's discount.
+  const discountPaise = Math.min(toPaise(bill.discount ?? 0), billTotalPaise);
+  const afterDiscount = billTotalPaise - discountPaise;
+  if (net > afterDiscount) {
+    findings.push({
+      code: "HOSPITAL_DISCOUNT",
+      lineIds: [],
+      amountPaise: net - afterDiscount,
+      title: "The insurer pays at most the bill after the hospital's discount",
+      explanation: `The hospital gave a discount of ${formatINR(discountPaise)}, so the bill is ${formatINR(afterDiscount)}. The insurer cannot pay more than that.`,
+      working: `Bill ${formatINR(billTotalPaise)} minus discount ${formatINR(discountPaise)} = ${formatINR(afterDiscount)}. Claim before this step ${formatINR(net)}. Difference ${formatINR(net - afterDiscount)}.`,
+      citation: { source: "Hospital bill", ref: "Discount on the bill" },
+      remedy: "contract_limit",
+    });
+    net = afterDiscount;
+  }
+
   const payablePaise = net;
   const deducted = findings.reduce((s, f) => s + f.amountPaise, 0);
   if (deducted !== billTotalPaise - payablePaise) {
@@ -402,7 +419,8 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms, opts: SettleO
   return {
     billTotalPaise,
     payablePaise,
-    youPayPaise: billTotalPaise - payablePaise,
+    youPayPaise: billTotalPaise - discountPaise - payablePaise,
+    discountPaise,
     removablePaise,
     findings,
     lines,

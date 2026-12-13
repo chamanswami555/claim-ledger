@@ -13,6 +13,7 @@ const SHORT: Record<ReasonCode, string> = {
   DEDUCTIBLE: "Deductible",
   COPAY: "Co-payment",
   SUM_INSURED_EXHAUSTED: "Above sum insured",
+  HOSPITAL_DISCOUNT: "After the hospital discount",
 };
 
 export interface LedgerRow {

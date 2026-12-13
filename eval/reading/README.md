@@ -37,3 +37,12 @@ python3 scripts/grade.py expected_new_india.json runs
 ## Results (13 December 2026)
 
 See the main README, section "Measured results".
+
+## Outside specimen bill
+
+To test a layout the team did not make, the check also read the filled final-bill specimen published by MediKloud, a hospital billing software maker: page 4 of the free format PDF at https://www.medikloud.com/hospital-billing-format. The page says "Sample: made-up patients and sample charges, not real rates" and has a "SAMPLE" watermark across the lines. The file is not in this repository because no licence is stated.
+
+Hand labels (11 lines, ₹48,500, discount ₹500): ward bed 3 days ₹3,600 (room), nursing ₹1,200, ward visits ₹1,500, surgeon ₹18,000, anaesthetist ₹5,000, operation theatre ₹6,000, OT medicines and consumables ₹4,200, blood tests ₹1,350, ultrasound ₹1,500 (diagnostics), medicines ₹5,850, admission and registration ₹300 (List IV item 1). With the New India wording and sum insured ₹5,00,000 the engine gives ₹48,000.
+
+Results on 13 December 2026 (local server, the page as a PDF and as a phone-style photo made with scripts/photo.py on a 1343 x 1900 render): both runs read 11 of 11 lines and amounts, the room days, the printed total and the discount, and the insurer pays ₹48,000 in both, equal to the hand labels.
+

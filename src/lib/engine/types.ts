@@ -61,6 +61,10 @@ export type BillLine = z.infer<typeof BillLineSchema>;
 export const BillSchema = z.object({
   hospital: z.string().max(120).optional(),
   lines: z.array(BillLineSchema).min(1).max(400),
+  /** A discount the hospital gives on the whole bill, in rupees. */
+  discount: Rupees.optional(),
+  /** The total of all charges as printed on the bill, before any discount, in rupees. Used only to check the lines. */
+  printedTotal: Rupees.optional(),
 });
 export type Bill = z.infer<typeof BillSchema>;
 
@@ -141,7 +145,8 @@ export type ReasonCode =
   | "AMBULANCE_LIMIT"
   | "DEDUCTIBLE"
   | "COPAY"
-  | "SUM_INSURED_EXHAUSTED";
+  | "SUM_INSURED_EXHAUSTED"
+  | "HOSPITAL_DISCOUNT";
 
 /** Who can act on a deduction. */
 export type Remedy = "ask_hospital_to_remove" | "contract_limit" | "check_with_insurer";
@@ -172,6 +177,8 @@ export interface Settlement {
   billTotalPaise: number;
   payablePaise: number;
   youPayPaise: number;
+  /** The hospital's discount on the whole bill. The family pays bill total minus discount minus what the insurer pays. */
+  discountPaise: number;
   /** Sum of deductions that the hospital can remove on request. */
   removablePaise: number;
   findings: Finding[];

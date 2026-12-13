@@ -60,6 +60,8 @@ const BillOut = z.object({
     }),
   ),
   isItemised: z.boolean(),
+  printedTotal: z.number().nullable(),
+  discount: z.number().nullable(),
 });
 
 const BILL_SYSTEM = `You read Indian hospital bills for a claim check. ${DATA_RULE}
@@ -68,7 +70,9 @@ Rules:
 - Keep the description as printed, shortened to 120 characters at most.
 - category: room (room rent, bed charges), icu (ICU or ICCU bed charges), nursing, doctor_fees (visits, consultations), surgeon_fees, anaesthetist_fees, ot_charges, procedure_charges (procedure or package charges), pharmacy (medicines and drugs), consumables (disposables and medical supplies), implants (stents, lenses, joints, plates), diagnostics (lab tests, imaging), blood_oxygen, ambulance, other.
 - days: only for room and ICU lines, the number of days billed; else null.
-- isItemised: false when the bill shows only a few summary heads and not items.`;
+- isItemised: false when the bill shows only a few summary heads and not items.
+- printedTotal: the total of all charges as printed on the bill, before any bill-level discount; null if none is printed.
+- discount: a discount on the whole bill (not on one line) as printed, in rupees, as a positive number; null if none. Advances and payments are not discounts.`;
 
 export async function extractBill(doc: DocInput, signal?: AbortSignal): Promise<{ bill: Bill; isItemised: boolean; model: string }> {
   const { out, model } = await runStructured(BillOut, BILL_SYSTEM, doc, "Extract the bill lines.", signal);
@@ -82,7 +86,14 @@ export async function extractBill(doc: DocInput, signal?: AbortSignal): Promise<
       amount: Math.round(l.amount * 100) / 100,
       ...(l.days && (l.category === "room" || l.category === "icu") ? { days: Math.max(1, Math.round(l.days)) } : {}),
     }));
-  return { bill: { hospital: out.hospital?.slice(0, 120) ?? undefined, lines }, isItemised: out.isItemised, model };
+  const money = (v: number | null) => (v !== null && Number.isFinite(v) && v > 0 && v <= 10_000_000 ? Math.round(v * 100) / 100 : undefined);
+  const printedTotal = money(out.printedTotal);
+  const discount = money(out.discount);
+  return {
+    bill: { hospital: out.hospital?.slice(0, 120) ?? undefined, lines, ...(printedTotal ? { printedTotal } : {}), ...(discount ? { discount } : {}) },
+    isItemised: out.isItemised,
+    model,
+  };
 }
 
 // ---- Policy ----
