@@ -19,6 +19,18 @@ export function allow(key: string, limit: number, windowMs: number, now = Date.n
   return true;
 }
 
+const RUN_WINDOW = 10 * 60_000;
+
+/** Runs that call the paid model share one bucket per client, and one cap per server instance. */
+export function paidRunAllowed(ip: string): boolean {
+  return allow(`paid:${ip}`, 6, RUN_WINDOW) && allow("paid:instance", 120, 60 * 60_000);
+}
+
+/** Runs that use only hand-labelled data cost nothing, so their limit is wider. */
+export function freeRunAllowed(ip: string): boolean {
+  return allow(`sample:${ip}`, 60, RUN_WINDOW);
+}
+
 export type TrustedIpHeader = "x-vercel-forwarded-for" | "x-real-ip";
 
 /**

@@ -4,7 +4,7 @@ import { applyAnswers } from "@/lib/pipeline/questions";
 import { openState } from "@/lib/server/resume";
 import { InputError, MAX_FILE_BYTES, readDocField } from "@/lib/server/files";
 import { aiConfigured } from "@/lib/ai/client";
-import { allow, clientKey } from "@/lib/server/rateLimit";
+import { clientKey, freeRunAllowed, paidRunAllowed } from "@/lib/server/rateLimit";
 
 export const maxDuration = 120;
 
@@ -13,12 +13,6 @@ export const maxDuration = 120;
  * before the platform cuts the function at maxDuration, so the page gets a clear message.
  */
 const DEADLINE_MS = process.env.VERCEL ? 110_000 : 300_000;
-
-const WINDOW = 10 * 60_000;
-/** Runs that call the paid model share one bucket per client, and one cap per server instance. */
-function paidRunAllowed(ip: string): boolean {
-  return allow(`paid:${ip}`, 6, WINDOW) && allow("paid:instance", 120, 60 * 60_000);
-}
 
 const SampleBody = z.object({ sampleId: z.enum(["knee", "dengue", "cataract", "typhoid"]), live: z.boolean().default(false) });
 /** An answer to the agent's question: the signed state it sent, and one number per question. */
@@ -48,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
         const opened = openState<PausedCheck>(resume.data.resume);
         if (!opened.ok) return json(400, opened.reason === "expired" ? "The question expired after 30 minutes. Run the check again." : "The answer could not be matched to a check. Run the check again.");
         const paused = opened.state;
-        const limitOk = paused.aiUsed ? paidRunAllowed(ip) : allow(`sample:${ip}`, 60, WINDOW);
+        const limitOk = paused.aiUsed ? paidRunAllowed(ip) : freeRunAllowed(ip);
         if (!limitOk) return json(429, "Too many runs from this network. Wait a few minutes.");
         const applied = applyAnswers(paused.bill, paused.policy, paused.questions, resume.data.answers);
         if (!applied.ok) return json(400, applied.message);
@@ -57,7 +51,7 @@ export async function POST(request: Request): Promise<Response> {
         const parsed = SampleBody.safeParse(body);
         if (!parsed.success) return json(400, "Unknown sample request.");
         const live = parsed.data.live && aiConfigured();
-        const limitOk = live ? paidRunAllowed(ip) : allow(`sample:${ip}`, 60, WINDOW);
+        const limitOk = live ? paidRunAllowed(ip) : freeRunAllowed(ip);
         if (!limitOk) return json(429, "Too many runs from this network. Wait a few minutes.");
         input = { mode: "sample", sampleId: parsed.data.sampleId, live: parsed.data.live };
       }
