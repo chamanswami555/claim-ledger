@@ -184,4 +184,17 @@ describe("computeSettlement, proportionate deduction never reaches the head othe
     expect(line("f").payablePaise).toBe(paise(900));
     expect(s.payablePaise).toBe(paise(6000 + 10000 + 900));
   });
+  it("does not cut the room twice when the wording lists the room among the heads", () => {
+    const policy: PolicyTerms = { ...olderWording, copayPercent: 0, proportionate: { ...olderWording.proportionate, appliesTo: ["surgeon_fees", "room"] } };
+    const bill: Bill = {
+      lines: [
+        { id: "r", description: "Deluxe room rent", category: "room", amount: 12000, days: 2 },
+        { id: "s", description: "Surgeon fee", category: "surgeon_fees", amount: 20000 },
+      ],
+    };
+    // Room capped at 3,000 a day for 2 days = 6,000 (ratio 50%). The room stays 6,000, not 3,000. Surgeon 10,000.
+    const s = computeSettlement(bill, policy);
+    expect(s.lines.find((l) => l.line.id === "r")!.payablePaise).toBe(paise(6000));
+    expect(s.payablePaise).toBe(paise(6000 + 10000));
+  });
 });

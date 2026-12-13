@@ -22,6 +22,8 @@ export function CountDown({ from, to, delayMs, durationMs }: { from: number; to:
     // When the row animation started, on the page clock. It can still be pending, so read it on each frame.
     const startOf = (now: number) => (anim.startTime === null ? now : Number(anim.startTime));
     const tick = (now: number) => {
+      // The row animation was cancelled (for example reduced motion was switched on): show the final amount.
+      if (anim.playState === "idle") return setShown(to);
       const t = Math.min(1, Math.max(0, (now - startOf(now) - delayMs) / durationMs));
       const eased = 1 - Math.pow(1 - t, 3);
       setShown(t >= 1 ? to : Math.round((from + (to - from) * eased) / 100) * 100);

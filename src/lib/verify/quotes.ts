@@ -37,6 +37,8 @@ export function verifyQuote(sourceText: string | null, quote: string | undefined
   const src = canon(sourceText);
   const q = canon(quote);
   if (src.includes(q)) return { ok: true };
-  const squash = (s: string) => s.replace(/ /g, "");
+  // A reader can drop a space at a PDF line break, so try again without spaces. A space between two digits
+  // stays: "1 5000" in a table is two numbers, not 15000.
+  const squash = (s: string) => s.replace(/(?<!\d) | (?!\d)/g, "");
   return squash(src).includes(squash(q)) ? { ok: true } : { ok: false, reason: "not_found" };
 }

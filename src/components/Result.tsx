@@ -66,7 +66,10 @@ export function Result({ result }: { result: AnalysisResult }) {
               </div>
             </div>
           ))}
-          <p className="small muted">Both quotes were found word for word in the wording. The letter to the insurer below asks for the reading that pays.</p>
+          <p className="small muted">
+            Both quotes were found word for word in the wording.
+            {result.wordingConflicts.some((c) => c.shownReading === "included") && " The letter to the insurer below asks for the reading that pays."}
+          </p>
         </div>
       )}
 

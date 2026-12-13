@@ -25,3 +25,9 @@ describe("verifyQuote", () => {
     expect(verifyQuote(null, "Deep Brain")).toEqual({ ok: false, reason: "no_source_text" });
   });
 });
+
+describe("verifyQuote without spaces", () => {
+  test("does not join two numbers from table columns into one", () => {
+    expect(verifyQuote("limit of Rs 1 5000 per day", "limit of Rs 15000 per day").ok).toBe(false);
+  });
+});

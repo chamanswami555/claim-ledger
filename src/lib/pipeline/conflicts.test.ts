@@ -33,6 +33,20 @@ describe("wording conflicts", () => {
     expect(wordingConflicts(s.bill, { ...s.policy, proportionate: { ...s.policy.proportionate, disputed: other } }, s.policyText)).toHaveLength(0);
   });
 
+  it("never reports the room or the ICU, which are cut by their own limits", () => {
+    for (const head of ["room", "icu"] as const) {
+      const disputed = s.policy.proportionate.disputed!.map((d) => ({ ...d, head }));
+      const policy = { ...s.policy, proportionate: { ...s.policy.proportionate, disputed } };
+      expect(wordingConflicts(s.bill, policy, s.policyText)).toHaveLength(0);
+    }
+  });
+
+  it("drops a conflict whose two sides are the same clause", () => {
+    const disputed = s.policy.proportionate.disputed!.map((d) => ({ ...d, includeClause: d.excludeClause }));
+    const policy = { ...s.policy, proportionate: { ...s.policy.proportionate, disputed } };
+    expect(wordingConflicts(s.bill, policy, s.policyText)).toHaveLength(0);
+  });
+
   it("finds nothing without the policy text, because the quotes cannot be checked", () => {
     expect(wordingConflicts(s.bill, s.policy, null)).toHaveLength(0);
   });

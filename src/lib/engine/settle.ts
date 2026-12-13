@@ -255,6 +255,9 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms, opts: SettleO
     if (roomPoolsNursing) heads.delete("nursing");
     // "other" holds lines that fit no named head, so no wording can name it: it never takes the deduction.
     heads.delete("other");
+    // The room (and the ICU when it is in the pool) is already cut to its limit: the ratio must not cut it again.
+    heads.delete("room");
+    if (policy.proportionate.includesIcu) heads.delete("icu");
     const hit = lines.filter((l) => heads.has(l.line.category) && l.payablePaise > 0);
     let before = 0;
     let after = 0;
