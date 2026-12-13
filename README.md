@@ -11,7 +11,7 @@ On three bills it had never seen, uploaded as PDFs and as tilted phone photos, i
 
 Add the hospital bill and the policy wording. With only the bill at hand, tick "I only have the bill": the check then uses a public filed wording (New India family floater) and says so on every result. Claim Ledger predicts each deduction the insurer will make, shows the policy clause behind each one, and drafts a letter that asks the hospital to remove items it should not bill separately.
 
-It is built for families in India who wait at the billing desk on the day of discharge and find out the cuts only after the insurer replies.
+It is built for families in India who wait at the billing desk on the day of discharge and find out the cuts only after the insurer replies. Hospital insurance desks can run the same check before a bill goes to the insurer, HR and broker desks can explain a cut with its clause, and other apps can call it over MCP. These uses are not yet tried with a hospital or a broker.
 
 ## Why an agent, not a calculator
 
