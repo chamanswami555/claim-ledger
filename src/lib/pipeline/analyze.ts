@@ -61,8 +61,9 @@ function collectClauses(p: PolicyTerms): Array<{ term: string; clause: Citation 
   return out.filter((c): c is { term: string; clause: Citation } => Boolean(c.clause));
 }
 
-function roomWhatIf(bill: Bill, policy: PolicyTerms, s: Settlement): AnalysisResult["roomWhatIf"] {
-  if (!s.room || s.room.actualPerDayPaise <= s.room.eligiblePerDayPaise) return null;
+export function roomWhatIf(bill: Bill, policy: PolicyTerms, s: Settlement): AnalysisResult["roomWhatIf"] {
+  // Any room line above the daily limit counts, even when the average day is inside it.
+  if (!s.room || !s.findings.some((f) => f.code === "ROOM_RENT_ABOVE_LIMIT")) return null;
   const capRupees = s.room.eligiblePerDayPaise / 100;
   const adjusted: Bill = {
     ...bill,
@@ -94,7 +95,7 @@ function compareExtraction(expected: Bill, got: Bill) {
  * The model reads documents and writes the summary; code verifies quotes,
  * matches lists, computes money and checks every figure the model writes.
  */
-export async function runAnalysis(input: AnalysisInput, emit: Emit): Promise<void> {
+export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: AbortSignal): Promise<void> {
   const ai = aiConfigured();
   let bill: Bill;
   let policy: PolicyTerms;
@@ -115,7 +116,7 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit): Promise<voi
       aiUsed = true;
       emit({ type: "step", id: "bill", status: "running", title: "Reading the hospital bill" });
       try {
-        bill = (await extractBill({ kind: "text", text: sample.billText })).bill;
+        bill = (await extractBill({ kind: "text", text: sample.billText }, signal)).bill;
       } catch (err) {
         emit({ type: "step", id: "bill", status: "error", title: "Reading the hospital bill", detail: describeApiError(err) });
         emit({ type: "error", message: describeApiError(err) });
@@ -131,7 +132,7 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit): Promise<voi
       });
       emit({ type: "step", id: "policy", status: "running", title: "Reading the policy wording" });
       try {
-        const ex = await extractPolicy({ kind: "text", text: sample.policyText });
+        const ex = await extractPolicy({ kind: "text", text: sample.policyText }, signal);
         policy = { ...ex.terms, sumInsured: ex.terms.sumInsured ?? sample.policy.sumInsured };
       } catch (err) {
         emit({ type: "step", id: "policy", status: "error", title: "Reading the policy wording", detail: describeApiError(err) });
@@ -156,7 +157,7 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit): Promise<voi
     policyLabel = "Uploaded policy wording";
     emit({ type: "step", id: "bill", status: "running", title: "Reading the hospital bill" });
     emit({ type: "step", id: "policy", status: "running", title: "Reading the policy wording" });
-    const [b, p] = await Promise.allSettled([extractBill(input.bill), extractPolicy(input.policy)]);
+    const [b, p] = await Promise.allSettled([extractBill(input.bill, signal), extractPolicy(input.policy, signal)]);
     if (b.status === "rejected") {
       emit({ type: "step", id: "bill", status: "error", title: "Reading the hospital bill", detail: describeApiError(b.reason) });
       emit({ type: "error", message: describeApiError(b.reason) });
@@ -262,7 +263,7 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit): Promise<voi
   if (aiUsed) {
     emit({ type: "step", id: "summary", status: "running", title: "Writing the plain-language summary" });
     try {
-      summary = await writeSummary(settlement);
+      summary = await writeSummary(settlement, signal);
     } catch (err) {
       const text = ruleSummary(settlement);
       summary = { text, source: "rules", check: checkSummaryFigures(text, settlement), note: describeApiError(err) };

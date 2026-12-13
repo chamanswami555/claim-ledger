@@ -13,7 +13,7 @@ It is built for families in India who wait at the billing desk on the day of dis
   - The four standard item lists in Annexure I of the wording: List I (not covered) and Lists II, III and IV (part of room, procedure or treatment charges). 146 items.
   - The room-rent limit, the ICU limit and the proportionate deduction that follows a room above the limit.
   - Sub-limits by procedure, the ambulance limit, the deductible, co-pay and the sum insured.
-- **Shows its work.** Every cut has a reason, a clause number and the quoted clause. A program checks each quote against the policy text and flags any quote that is not there word for word.
+- **Shows its work.** Every cut has a reason and the clause it comes from. Each policy term the model reads comes with the quoted words of its clause, and a program checks each of those quotes against the policy text and flags any quote that is not there word for word.
 - **Says what the family can do now.**
   - A letter to the billing desk that lists the items that belong in room, procedure or treatment charges.
   - A "what if" for the room: what the family would pay with a room inside the limit.
@@ -49,14 +49,15 @@ The policy text here is the public filed wording of a family floater policy (UIN
                                             deduction → sub-limits → ambulance →
                                             deductible → co-pay → sum insured
                                                       ▼
-                                         4. Summary: every rupee figure in it must come
-                                            from the engine, or the plain rule summary is used
+                                         4. Summary: every number of 100 or more in it must
+                                            come from the engine, or the plain rule summary is used
                                                       ▼
                                          ledger, findings, letter, discharge rights
 ```
 
 - The language model only reads documents and writes the plain-language summary. It never computes money.
-- An instruction hidden inside a bill or a policy cannot change a figure, because figures come from code, not from the model.
+- The model never computes money: it reads amounts and terms, and code does the arithmetic. The model can still misread a document, so every line it read is shown in the ledger and every term carries its quoted clause, for the family to check against the paper.
+- Text inside a document is treated as data. The model is told never to follow instructions written in it, and the summary is written from reason codes and engine figures, not from bill text.
 - The engine checks its own invariant on every run: bill total = insurer pays + the sum of all cuts. If this fails, the run stops with an error and shows no wrong figure.
 - The agent's steps stream to the screen as they run (reading, quote check, list matching, money, summary), so the user sees what was checked.
 
@@ -67,9 +68,10 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | List matcher on 127 bill lines it had not seen (85 listed items, 42 payable lines), first run | 83 of 85 matched to the exact Annexure item; 0 of 42 payable lines wrongly cut |
 | Clause quotes in the three samples | All found word for word in the policy text |
 | IRDAI discharge-rule quotes | All found word for word in the circular text |
-| Unit tests | 65 pass (`npm test`) |
+| Live reading of the knee sample by the model (one run, 13 Dec 2026) | All 23 bill amounts match the hand labels; 18 of 18 policy quotes found word for word; insurer pays ₹1,06,220 against ₹1,08,020 from the hand labels, because the model put physiotherapy under a treatment head that clause 2.4 reduces in proportion |
+| Unit tests | 81 pass (`npm test`) |
 
-The matcher's two first-run misses were then fixed. From that point the 127-line set is a regression guard, not a blind test. The labels were written by the team from the Annexure text, not by an outside reviewer.
+The matcher's two first-run misses were then fixed, and a review later added 8 more lines (6 payable lines that broad patterns had cut, and 2 listed items). From that point the set is a regression guard, not a blind test. The labels were written by the team from the Annexure text, not by an outside reviewer. Each rule fix was proven by removing it and watching its test fail.
 
 ## Run it
 
@@ -109,15 +111,15 @@ src/
 
 ## Privacy and security
 
-- Nothing you upload is stored. Documents are held in memory for the request only, and document content is not logged.
-- Uploads are checked by their first bytes (PDF, PNG, JPEG, WebP), limited to 4 MB per file and 200,000 characters of text.
-- Requests are rate limited per client.
+- This app stores nothing. Documents are held in memory for the request only, and document content is not logged. To be read, documents are sent to the Anthropic API, where they are handled under Anthropic's API data terms.
+- Uploads are checked by their first bytes (PDF, PNG, JPEG, WebP), limited to 4 MB per file, 80 PDF pages and 200,000 characters of pasted text. Reading a PDF's text layer has a time limit.
+- Runs that call the model are limited to 6 per client network in 10 minutes and 120 per server instance in an hour. Security headers deny framing.
 - The API key stays on the server. Text inside an uploaded document is treated as data, and the model is told never to follow instructions written in it.
 
 ## Known limitations
 
 - **A prediction, not a decision.** The insurer and its TPA decide the claim. The tool shows what the policy wording says and what follows from it.
-- **The standard lists come from the policy wording.** IRDAI's 2020 standardisation circular that first defined the four lists was superseded by the Master Circular of 29 May 2024. Policies filed with the lists still carry them as contract terms, so the tool reads them from each wording. A policy without the annexure gets no list cuts.
+- **The standard lists.** The 146 items are taken from one filed wording (UIN NIAHLIP21275V022021). For an uploaded policy, the model only reports whether the wording carries the standard lists; if it does, the engine applies these 146 items. IRDAI's 2020 standardisation circular (IRDAI/HLT/REG/CIR/193/07/2020) set the lists for all insurers; the Master Circular of 29 May 2024 supersedes it (Annexure-6, item 1), and wordings filed with the lists still carry them as contract terms. A wording that changed the lists would need a check by hand, and a policy without the annexure gets no list cuts.
 - **Scanned policies.** If a policy PDF has no text layer, quotes cannot be checked word for word. Each such quote is marked "Not found: check by hand".
 - **Medical decisions are out of scope:** waiting periods, exclusions for pre-existing disease and medical necessity are not judged.
 - **The live AI path needs an API key.** The engine, the lists, the quote check and the samples run without one.

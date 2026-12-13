@@ -3,6 +3,9 @@ import type { DocInput } from "../ai/extract";
 /** Below the 4.5 MB request body limit of serverless functions on Vercel. */
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 export const MAX_TEXT_CHARS = 200_000;
+/** A policy wording is about 20 to 60 pages. More pages cost CPU for no use. */
+export const MAX_PDF_PAGES = 80;
+const PDF_TEXT_TIMEOUT_MS = 8_000;
 
 type Kind = { kind: "pdf" } | { kind: "image"; mediaType: "image/png" | "image/jpeg" | "image/webp" };
 
@@ -27,7 +30,7 @@ export async function readDocField(file: FormDataEntryValue | null, text: FormDa
     const kind = sniff(bytes);
     if (!kind) throw new InputError(`The ${label} file must be a PDF, PNG, JPEG or WEBP.`);
     const base64 = Buffer.from(bytes).toString("base64");
-    if (kind.kind === "pdf") return { doc: { kind: "pdf", base64 }, text: await pdfText(bytes) };
+    if (kind.kind === "pdf") return { doc: { kind: "pdf", base64 }, text: await pdfText(bytes, label) };
     return { doc: { kind: "image", base64, mediaType: kind.mediaType }, text: null };
   }
   if (typeof text === "string" && text.trim()) {
@@ -37,13 +40,31 @@ export async function readDocField(file: FormDataEntryValue | null, text: FormDa
   throw new InputError(`Add the ${label}: a file or pasted text.`);
 }
 
-async function pdfText(bytes: Uint8Array): Promise<string | null> {
+/**
+ * The PDF's text layer, used only to check quotes word for word. Bounded in pages, time and length:
+ * a PDF above the page limit is refused, and a slow or huge text layer gives no text (quotes are then
+ * marked for a check by hand), never a stalled request.
+ */
+async function pdfText(bytes: Uint8Array, label: string): Promise<string | null> {
+  const { extractText, getDocumentProxy } = await import("unpdf");
+  let pdf: Awaited<ReturnType<typeof getDocumentProxy>>;
   try {
-    const { extractText, getDocumentProxy } = await import("unpdf");
-    const pdf = await getDocumentProxy(bytes);
-    const { text } = await extractText(pdf, { mergePages: true });
-    return text.trim() ? text : null;
+    pdf = await getDocumentProxy(bytes);
   } catch {
     return null;
+  }
+  if (pdf.numPages > MAX_PDF_PAGES) throw new InputError(`The ${label} PDF has more than ${MAX_PDF_PAGES} pages.`);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), PDF_TEXT_TIMEOUT_MS);
+    });
+    const result = await Promise.race([extractText(pdf, { mergePages: true }).then((r) => r.text), timeout]);
+    if (!result || !result.trim()) return null;
+    return result.length > MAX_TEXT_CHARS * 2 ? null : result;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

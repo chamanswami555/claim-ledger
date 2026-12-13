@@ -1,9 +1,16 @@
 import { z } from "zod";
 import { runAnalysis, type AgentEvent, type AnalysisInput } from "@/lib/pipeline/analyze";
 import { InputError, MAX_FILE_BYTES, readDocField } from "@/lib/server/files";
+import { aiConfigured } from "@/lib/ai/client";
 import { allow, clientKey } from "@/lib/server/rateLimit";
 
 export const maxDuration = 120;
+
+const WINDOW = 10 * 60_000;
+/** Runs that call the paid model share one bucket per client, and one cap per server instance. */
+function paidRunAllowed(ip: string): boolean {
+  return allow(`paid:${ip}`, 6, WINDOW) && allow("paid:instance", 120, 60 * 60_000);
+}
 
 const SampleBody = z.object({ sampleId: z.enum(["knee", "dengue", "cataract"]), live: z.boolean().default(false) });
 
@@ -23,11 +30,14 @@ export async function POST(request: Request): Promise<Response> {
     if (contentType.startsWith("application/json")) {
       const parsed = SampleBody.safeParse(await request.json());
       if (!parsed.success) return json(400, "Unknown sample request.");
-      const limitOk = parsed.data.live ? allow(`live:${ip}`, 6, 10 * 60_000) : allow(`sample:${ip}`, 60, 10 * 60_000);
+      const live = parsed.data.live && aiConfigured();
+      const limitOk = live ? paidRunAllowed(ip) : allow(`sample:${ip}`, 60, WINDOW);
       if (!limitOk) return json(429, "Too many runs from this network. Wait a few minutes.");
       input = { mode: "sample", sampleId: parsed.data.sampleId, live: parsed.data.live };
     } else if (contentType.startsWith("multipart/form-data")) {
-      if (!allow(`upload:${ip}`, 6, 10 * 60_000)) return json(429, "Too many runs from this network. Wait a few minutes.");
+      if (!aiConfigured()) return json(503, "Reading your own documents needs the AI service, which is not set up on this server. Try a sample bill.");
+      if (!request.headers.get("content-length")) return json(411, "The upload must state its size.");
+      if (!paidRunAllowed(ip)) return json(429, "Too many runs from this network. Wait a few minutes.");
       const form = await request.formData();
       const bill = await readDocField(form.get("billFile"), form.get("billText"), "bill");
       const policy = await readDocField(form.get("policyFile"), form.get("policyText"), "policy");
@@ -48,7 +58,7 @@ export async function POST(request: Request): Promise<Response> {
     async start(controller) {
       const emit = (e: AgentEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
       try {
-        await runAnalysis(input, emit);
+        await runAnalysis(input, emit, request.signal);
       } catch {
         // No document content goes to the log.
         console.error("analyze: unexpected failure");

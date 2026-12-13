@@ -114,7 +114,7 @@ export default function Home() {
             <div className="section-head">
               <h2 id="check-title">Check a bill</h2>
               <p className="muted">
-                Nothing you upload is stored.
+                Nothing is stored here. Claude reads the documents through the Anthropic API.
               </p>
             </div>
             <Workbench />
@@ -150,7 +150,7 @@ export default function Home() {
           <div className="container">
             <div className="section-head">
               <h2 id="how-title">The model reads. The rules decide.</h2>
-              <p className="muted">A hidden instruction in a bill cannot change the money.</p>
+              <p className="muted">The model never computes the money.</p>
             </div>
             <div className="method">
               <div>

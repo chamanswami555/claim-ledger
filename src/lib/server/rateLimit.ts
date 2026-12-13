@@ -19,7 +19,24 @@ export function allow(key: string, limit: number, windowMs: number, now = Date.n
   return true;
 }
 
+/**
+ * The client address for rate limits. On Vercel, x-vercel-forwarded-for is set by the platform and a
+ * client cannot set it. IPv6 addresses are cut to their /64 network, because one user often holds a
+ * whole /64.
+ */
 export function clientKey(headers: Headers): string {
-  const fwd = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return fwd || headers.get("x-real-ip") || "unknown";
+  const ip =
+    headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("x-real-ip")?.trim() ||
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  return ip.includes(":") ? ipv6Network(ip) : ip;
+}
+
+function ipv6Network(ip: string): string {
+  const [head, tail = ""] = ip.toLowerCase().split("::");
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const groups = [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  return `${groups.slice(0, 4).map((g) => g || "0").join(":")}::/64`;
 }

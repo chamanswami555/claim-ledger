@@ -40,9 +40,21 @@ export interface SummaryCheck {
   checked: number;
 }
 
+/**
+ * Check every number of 100 or more in the summary, with or without a rupee sign, and refuse
+ * amounts in words such as "lakh" or "crore". Small numbers (days, percentages, clause and item
+ * numbers) are allowed. A number the engine did not produce fails the check.
+ */
 export function checkSummaryFigures(summary: string, s: Settlement): SummaryCheck {
   const allowed = allowedFigures(s);
-  const figures = extractRupeeFigures(summary);
-  const unknown = figures.filter((f) => !allowed.has(f));
-  return { ok: unknown.length === 0, unknown, checked: figures.length };
+  const unknown: string[] = [];
+  let checked = 0;
+  for (const m of summary.matchAll(/(?<![0-9.,])[0-9][0-9,]*(?:\.[0-9]+)?/g)) {
+    const figure = canonFigure(m[0].replace(/[.,]$/, ""));
+    if (!figure || Number(figure) < 100) continue;
+    checked++;
+    if (!allowed.has(figure)) unknown.push(figure);
+  }
+  for (const m of summary.matchAll(/\b(lakhs?|lacs?|crores?)\b/gi)) unknown.push(m[0].toLowerCase());
+  return { ok: unknown.length === 0, unknown, checked };
 }

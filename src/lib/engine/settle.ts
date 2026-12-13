@@ -46,6 +46,13 @@ function capText(cap: Cap, perDay: number): string {
   return `${formatINR(perDay)} per day`;
 }
 
+/** Two eyes when the lines say both eyes, or name the left and the right eye; else one. */
+export function eyesTreated(descriptions: string[]): 1 | 2 {
+  const text = descriptions.join(" | ").toLowerCase();
+  if (/\bboth eyes\b|\bbilateral\b|\bb\/e\b/.test(text)) return 2;
+  return /\b(left|lt\.?|le)\b/.test(text) && /\b(right|rt\.?|re)\b/.test(text) ? 2 : 1;
+}
+
 function policyCite(policy: PolicyTerms, clause: { ref: string; quote: string } | undefined, fallbackRef: string) {
   return {
     source: `Policy wording: ${policy.name}${policy.uin ? ` (UIN ${policy.uin})` : ""}`,
@@ -82,12 +89,17 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
 
   // 1. Standard lists and ambulance.
   const ambulanceLines: LineResult[] = [];
+  const hasAmbulanceCover = policy.ambulanceLimit !== undefined || policy.ambulancePercentOfSi !== undefined;
+  const roomPoolsNursing = policy.roomIncludesNursing === true && policy.roomRent.type !== "none";
   for (const lr of lines) {
     const isAmbulance = lr.line.category === "ambulance";
     if (NOT_LIST_MATCHED.has(lr.line.category)) continue;
+    if (roomPoolsNursing && lr.line.category === "nursing") continue;
     const match = policy.usesStandardLists ? matchStandardItem(lr.line.description) : null;
     const ambulanceByList = match?.item.id === "L1-67";
-    if ((isAmbulance || ambulanceByList) && policy.ambulanceLimit !== undefined) {
+    // A named list item (for example "ambulance equipment") stays a list item; only the ride itself is ambulance cover.
+    const specificItem = match !== null && !ambulanceByList;
+    if ((isAmbulance || ambulanceByList) && !specificItem && hasAmbulanceCover) {
       ambulanceLines.push(lr);
       continue;
     }
@@ -121,6 +133,8 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
   // 2a. Room rent limit.
   let ratio = 1;
   let room: Settlement["room"];
+  let poolBilled = 0;
+  let poolPayable = 0;
   const roomCap = capPerDayPaise(policy.roomRent, siPaise);
   const roomLines = lines.filter((l) => l.line.category === "room");
   if (roomLines.length > 0) {
@@ -137,8 +151,9 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
         payable += lr.payablePaise;
       }
       const excess = billed - payable;
-      ratio = billed > 0 ? payable / billed : 1;
-      room = { eligiblePerDayPaise: roomCap, actualPerDayPaise: actualPerDay, days, ratio };
+      poolBilled += billed;
+      poolPayable += payable;
+      room = { eligiblePerDayPaise: roomCap, actualPerDayPaise: actualPerDay, days, ratio: 1 };
       if (excess > 0 && policy.roomRent.type !== "none") {
         findings.push({
           code: "ROOM_RENT_ABOVE_LIMIT",
@@ -148,6 +163,36 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
           explanation: `The policy pays room rent up to ${capText(policy.roomRent, roomCap)}. The room cost ${formatINR(actualPerDay)} per day. You pay the difference.`,
           working: `Billed room rent ${formatINR(billed)} for ${days} day(s). Payable ${formatINR(roomCap)} x ${days} = ${formatINR(payable)}. Difference ${formatINR(excess)}.`,
           citation: policyCite(policy, policy.roomRent.clause, "Room rent limit"),
+          remedy: "contract_limit",
+        });
+      }
+    }
+  }
+
+  // 2a'. Nursing billed apart from the room, when the room limit covers "room, boarding and nursing".
+  if (roomPoolsNursing && roomCap !== null && roomLines.length > 0) {
+    const nursingLines = lines.filter((l) => l.line.category === "nursing" && l.payablePaise > 0);
+    const nursingBilled = nursingLines.reduce((t, l) => t + l.payablePaise, 0);
+    if (nursingBilled > 0) {
+      const roomDays = roomLines.reduce((t, l) => t + (l.line.days ?? 1), 0);
+      const headroom = Math.max(0, roomCap * roomDays - poolPayable);
+      const nursingPayable = Math.min(nursingBilled, headroom);
+      let after = 0;
+      nursingLines.forEach((l, i) => {
+        l.payablePaise = i === nursingLines.length - 1 ? nursingPayable - after : scale(l.payablePaise, nursingPayable / nursingBilled);
+        after += l.payablePaise;
+      });
+      poolBilled += nursingBilled;
+      poolPayable += nursingPayable;
+      if (nursingBilled > nursingPayable) {
+        findings.push({
+          code: "ROOM_RENT_ABOVE_LIMIT",
+          lineIds: nursingLines.map((l) => l.line.id),
+          amountPaise: nursingBilled - nursingPayable,
+          title: "Nursing charge is above what the room limit leaves",
+          explanation: `The policy limit of ${capText(policy.roomRent, roomCap)} covers room, boarding and nursing together. The nursing charge billed separately goes above it.`,
+          working: `Room limit ${formatINR(roomCap)} x ${roomDays} day(s) = ${formatINR(roomCap * roomDays)}. Room rent payable ${formatINR(poolPayable - nursingPayable)} leaves ${formatINR(headroom)}. Nursing billed ${formatINR(nursingBilled)}, payable ${formatINR(nursingPayable)}.`,
+          citation: policyCite(policy, policy.roomRent.type === "none" ? undefined : policy.roomRent.clause, "Room rent limit"),
           remedy: "contract_limit",
         });
       }
@@ -169,6 +214,10 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
       lr.payablePaise = lr.payablePaise / d > icuCap ? icuCap * d : lr.payablePaise;
       payable += lr.payablePaise;
     }
+    if (policy.proportionate.includesIcu) {
+      poolBilled += billed;
+      poolPayable += payable;
+    }
     if (billed > payable) {
       findings.push({
         code: "ICU_ABOVE_LIMIT",
@@ -183,9 +232,13 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
     }
   }
 
-  // 2c. Proportionate deduction.
+  // 2c. Proportionate deduction. The ratio is payable over billed for the room (with nursing when pooled)
+  // and, when the wording names the ICU limit too, the ICU.
+  ratio = poolBilled > 0 ? poolPayable / poolBilled : 1;
+  if (room) room.ratio = ratio;
   if (policy.proportionate.applies && ratio < 1) {
     const heads = new Set(policy.proportionate.appliesTo);
+    if (roomPoolsNursing) heads.delete("nursing");
     const hit = lines.filter((l) => heads.has(l.line.category) && l.payablePaise > 0);
     let before = 0;
     let after = 0;
@@ -203,7 +256,7 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
         amountPaise: before - after,
         title: "Proportionate deduction because the room was above the limit",
         explanation: `Because the room was above the limit, the policy pays these heads only at the rate of the eligible room: ${headNames}. The insurer pays ${pct}% of them.`,
-        working: `Ratio = payable room rent / billed room rent = ${pct}%. Heads before ${formatINR(before)}, after ${formatINR(after)}. Difference ${formatINR(before - after)}.`,
+        working: `Ratio = payable ${policy.proportionate.includesIcu ? "room and ICU" : "room"} charges / billed ${policy.proportionate.includesIcu ? "room and ICU" : "room"} charges = ${pct}%. Heads before ${formatINR(before)}, after ${formatINR(after)}. Difference ${formatINR(before - after)}.`,
         citation: policyCite(policy, policy.proportionate.clause, "Proportionate deduction"),
         remedy: "contract_limit",
       });
@@ -212,15 +265,19 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
 
   // 3a. Sub-limits.
   for (const sub of policy.subLimits) {
+    // A limit for a named disease or procedure is found by its words, as whole words. Expense heads
+    // decide only when the limit names no words (for example a limit on all ambulance charges).
+    const words = sub.keywords.map((k) => new RegExp(`(^|[^a-z0-9])${k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`));
     const cats = new Set(sub.categories);
-    const kws = sub.keywords.map((k) => k.toLowerCase());
-    const hit = lines.filter(
-      (l) =>
-        l.payablePaise > 0 &&
-        (cats.has(l.line.category) || kws.some((k) => l.line.description.toLowerCase().includes(k))),
+    const matching = lines.filter((l) =>
+      words.length > 0 ? words.some((w) => w.test(l.line.description.toLowerCase())) : cats.has(l.line.category),
     );
+    if (matching.length === 0) continue;
+    // "Inclusive of all charges": once the claim is for this item, every charge of the claim counts.
+    const hit = (sub.wholeClaim ? lines : matching).filter((l) => l.payablePaise > 0 && !ambulanceLines.includes(l));
+    const eyes = sub.perEye ? eyesTreated(matching.map((l) => l.line.description)) : 1;
     const sum = hit.reduce((s, l) => s + l.payablePaise, 0);
-    const max = toPaise(sub.max);
+    const max = toPaise(sub.max) * eyes;
     if (sum > max) {
       const r = max / sum;
       let after = 0;
@@ -234,8 +291,8 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
         lineIds: hit.map((l) => l.line.id),
         amountPaise: sum - max,
         title: `Sub-limit: ${sub.label}`,
-        explanation: `The policy pays at most ${formatINR(max)} for ${sub.label}. You pay the rest.`,
-        working: `Payable before the sub-limit ${formatINR(sum)}. Limit ${formatINR(max)}. Difference ${formatINR(sum - max)}.`,
+        explanation: `The policy pays at most ${formatINR(max)} for ${sub.label}${sub.wholeClaim ? ", all charges of the claim included" : ""}. You pay the rest.`,
+        working: `Payable before the sub-limit ${formatINR(sum)}. Limit ${sub.perEye ? `${formatINR(toPaise(sub.max))} x ${eyes} eye(s) = ` : ""}${formatINR(max)}. Difference ${formatINR(sum - max)}.`,
         citation: policyCite(policy, sub.clause, sub.label),
         remedy: "contract_limit",
       });
@@ -243,9 +300,12 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
   }
 
   // 3b. Ambulance limit.
-  if (policy.ambulanceLimit !== undefined && ambulanceLines.length > 0) {
+  if (hasAmbulanceCover && ambulanceLines.length > 0) {
     const sum = ambulanceLines.reduce((s, l) => s + l.payablePaise, 0);
-    const max = toPaise(policy.ambulanceLimit);
+    const max = Math.min(
+      policy.ambulanceLimit !== undefined ? toPaise(policy.ambulanceLimit) : Infinity,
+      policy.ambulancePercentOfSi !== undefined ? scale(siPaise, policy.ambulancePercentOfSi / 100) : Infinity,
+    );
     if (sum > max) {
       let after = 0;
       ambulanceLines.forEach((l, i) => {

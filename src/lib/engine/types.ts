@@ -83,6 +83,10 @@ export const SubLimitSchema = z.object({
   categories: z.array(CategorySchema).max(CATEGORIES.length).default([]),
   keywords: z.array(z.string().min(2).max(40)).max(10).default([]),
   max: Rupees,
+  /** The limit covers every charge of the claim, not only the matching lines ("inclusive of all charges"). */
+  wholeClaim: z.boolean().optional(),
+  /** The limit applies once for each eye treated ("for each eye"). */
+  perEye: z.boolean().optional(),
   clause: CitationSchema,
 });
 export type SubLimit = z.infer<typeof SubLimitSchema>;
@@ -93,11 +97,15 @@ export const PolicyTermsSchema = z.object({
   /** Sum insured still available for this claim. */
   sumInsured: Rupees.refine((v) => v > 0, "must be above 0"),
   roomRent: CapSchema,
+  /** The room limit covers nursing too ("room, boarding and nursing"), so a separate nursing line shares it. */
+  roomIncludesNursing: z.boolean().optional(),
   icu: CapSchema,
   proportionate: z.object({
     applies: z.boolean(),
     /** Heads paid at the eligible-room rate when the room is above the limit. */
     appliesTo: z.array(CategorySchema).max(CATEGORIES.length),
+    /** An ICU above its limit also starts the deduction (for example "as under 2.1 and 2.2"). */
+    includesIcu: z.boolean().optional(),
     clause: CitationSchema.optional(),
   }),
   copayPercent: z.number().min(0).max(100).default(0),
@@ -107,6 +115,8 @@ export const PolicyTermsSchema = z.object({
   subLimits: z.array(SubLimitSchema).max(20).default([]),
   /** Ambulance cover per claim, when the wording gives one. Overrides List I item AMBULANCE. */
   ambulanceLimit: Rupees.optional(),
+  /** Ambulance cover as a percentage of the sum insured; the lower of this and ambulanceLimit applies. */
+  ambulancePercentOfSi: z.number().positive().max(100).optional(),
   ambulanceClause: CitationSchema.optional(),
   /** True when the wording carries the standard Annexure I lists. */
   usesStandardLists: z.boolean(),

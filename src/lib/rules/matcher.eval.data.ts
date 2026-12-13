@@ -139,4 +139,13 @@ export const EVAL_LINES: ReadonlyArray<readonly [line: string, expected: string 
   ["Dressing charges", null],
   ["POP cast", null],
   ["Pharmacy", null],
+  // Added on 13 Dec 2026 after the review found these payable lines cut by over-broad patterns.
+  ["ORIF knee cap fracture (patella)", null],
+  ["USG soft tissues neck", null],
+  ["MRI soft tissues of thigh", null],
+  ["Laryngeal mask airway (LMA)", null],
+  ["Sevoflurane vaporizer charges", null],
+  ["CD 4 count", null],
+  ["Knee cap brace", "L1-45"],
+  ["Facial tissues box", "L2-11"],
 ];

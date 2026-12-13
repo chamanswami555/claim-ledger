@@ -48,6 +48,7 @@ const demoPolicy = (sumInsured: number): PolicyTerms => ({
     percent: 1,
     clause: { ref: "Section C.1", quote: "We will pay room rent, boarding and nursing charges up to 1% of the Sum Insured per day." },
   },
+  roomIncludesNursing: true,
   icu: {
     type: "percent_of_si",
     percent: 2,
@@ -134,6 +135,7 @@ const kneePolicy: PolicyTerms = {
         "Room, boarding and nursing expenses as provided by the Hospital not exceeding 1.0% of the sum insured per day or actual amount, whichever is less.",
     },
   },
+  roomIncludesNursing: true,
   icu: {
     type: "percent_of_si",
     percent: 2,
@@ -146,6 +148,7 @@ const kneePolicy: PolicyTerms = {
   proportionate: {
     applies: true,
     appliesTo: ["surgeon_fees", "anaesthetist_fees", "doctor_fees", "ot_charges", "procedure_charges", "pharmacy", "implants", "diagnostics", "blood_oxygen"],
+    includesIcu: true,
     clause: {
       ref: "Clause 2, Note 1",
       quote: "The amounts payable under 2.3 and 2.4 shall be at the rate applicable to the entitled room category.",
@@ -159,13 +162,17 @@ const kneePolicy: PolicyTerms = {
       categories: [],
       keywords: ["cataract"],
       max: 24000,
+      wholeClaim: true,
+      perEye: true,
       clause: {
         ref: "Clause 2.7",
-        quote: "Company's liability for payment of any claim relating to Cataract shall be limited to Actual or Rs.24000/-",
+        quote:
+          "Company's liability for payment of any claim relating to Cataract shall be limited to Actual or Rs.24000/- (inclusive of all charges, excluding service tax), for each eye, whichever is less.",
       },
     },
   ],
   ambulanceLimit: 2500,
+  ambulancePercentOfSi: 1,
   ambulanceClause: {
     ref: "Clause 2.9",
     quote: "Ambulance services - 1.0% of the sum insured or actual, whichever is less, subject to maximum of Rs. 2,500/-",
