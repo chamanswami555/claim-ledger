@@ -2,6 +2,8 @@
 
 **See what health insurance won't pay, before discharge.**
 
+Live demo: https://claim-ledger-alpha.vercel.app
+
 Add the hospital bill and the policy wording. Claim Ledger predicts each deduction the insurer will make, shows the policy clause behind each one, and drafts a letter that asks the hospital to remove items it should not bill separately.
 
 It is built for families in India who wait at the billing desk on the day of discharge and find out the cuts only after the insurer replies.
@@ -68,7 +70,7 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | List matcher on 127 bill lines it had not seen (85 listed items, 42 payable lines), first run | 83 of 85 matched to the exact Annexure item; 0 of 42 payable lines wrongly cut |
 | Clause quotes in the three samples | All found word for word in the policy text |
 | IRDAI discharge-rule quotes | All found word for word in the circular text |
-| Live reading of the knee sample by the model (one run, 13 Dec 2026) | All 23 bill amounts match the hand labels; 18 of 18 policy quotes found word for word; insurer pays ₹1,06,220 against ₹1,08,020 from the hand labels, because the model put physiotherapy under a treatment head that clause 2.4 reduces in proportion |
+| Live reading of the knee sample by the model (two runs, 13 Dec 2026) | Both runs: all 23 bill amounts match the hand labels and every policy quote was found word for word (18 of 18, 17 of 17). Insurer pays: ₹1,08,020 in one run, the same as the hand labels; ₹1,06,220 in the other, because the model put physiotherapy under a treatment head that clause 2.4 reduces in proportion |
 | Unit tests | 81 pass (`npm test`) |
 
 The matcher's two first-run misses were then fixed, and a review later added 8 more lines (6 payable lines that broad patterns had cut, and 2 listed items). From that point the set is a regression guard, not a blind test. The labels were written by the team from the Annexure text, not by an outside reviewer. Each rule fix was proven by removing it and watching its test fail.
