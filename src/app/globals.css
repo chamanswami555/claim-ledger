@@ -11,8 +11,8 @@
   --frame-pad: 40px;
   --color-warn: #a15c00;
   --px-yellow-text: color-mix(in oklab, var(--color-px-yellow) 50%, var(--color-ink));
-  --px-purple-text: color-mix(in oklab, var(--color-px-purple) 88%, var(--color-ink));
-  --px-red-text: color-mix(in oklab, var(--color-px-red) 85%, var(--color-ink));
+  --px-purple-text: color-mix(in oklab, var(--color-px-purple) 78%, var(--color-ink));
+  --px-red-text: color-mix(in oklab, var(--color-px-red) 72%, var(--color-ink));
   --px-green-text: color-mix(in oklab, var(--color-px-green) 55%, var(--color-ink));
 }
 
