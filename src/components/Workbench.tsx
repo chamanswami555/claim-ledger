@@ -16,7 +16,7 @@ const CASES = [
 ] as const;
 type CaseId = (typeof CASES)[number]["id"];
 
-const STEP_ORDER: StepId[] = ["bill", "policy", "ask", "quotes", "lists", "money", "whatif", "summary"];
+const STEP_ORDER: StepId[] = ["bill", "policy", "ask", "quotes", "lists", "prices", "money", "whatif", "summary"];
 const STATE_LABEL: Record<StepStatus, string> = { running: "Working", done: "Done", skipped: "Loaded", warn: "Check", error: "Failed" };
 
 interface StepView {

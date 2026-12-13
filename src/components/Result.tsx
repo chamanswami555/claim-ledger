@@ -167,6 +167,53 @@ export function Result({ result }: { result: AnalysisResult }) {
         </div>
       </div>
 
+      {result.priceCheck.flags.length > 0 && (
+        <div>
+          <div className="block-head">
+            <h3>Prices to ask about</h3>
+            <span className="muted small">Compared with CGHS rates. This does not change the payout.</span>
+          </div>
+          <div className="table-scroll">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th scope="col">Bill line</th>
+                  <th scope="col" className="num">
+                    Charged each
+                  </th>
+                  <th scope="col" className="num">
+                    Highest CGHS rate
+                  </th>
+                  <th scope="col" className="num">
+                    Times
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.priceCheck.flags.map((f) => (
+                  <tr key={f.lineId}>
+                    <td>
+                      <div className="desc">{f.description}</div>
+                      <div className="why">
+                        {f.cghs.code}, {f.cghs.name}
+                        {f.quantity > 1 ? `. ${f.quantity} ${f.cghs.unit}s on the bill` : ""}
+                      </div>
+                    </td>
+                    <td className="num">{formatINR(f.perUnitPaise)}</td>
+                    <td className="num">{formatINR(f.cghs.rupees * 100)}</td>
+                    <td className="num">{f.times}x</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="provenance">
+            CGHS is the central government health scheme. Its rates bind CGHS hospitals, not every private hospital, so a higher price is not
+            wrong by itself. Each line shown costs more than {result.priceCheck.factor} times the highest CGHS rate for it ({result.priceCheck.source.basis}). Ask the billing desk to explain it. Source: {result.priceCheck.source.ref}, effective {result.priceCheck.source.effective}.
+          </p>
+        </div>
+      )}
+
       <div className="two-col">
         <div>
           <div className="block-head">

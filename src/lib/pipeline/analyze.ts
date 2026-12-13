@@ -9,10 +9,11 @@ import { getSample } from "../samples/cases";
 import { checkSummaryFigures } from "../verify/summary";
 import { verifyQuote } from "../verify/quotes";
 import { applyHeadRules, type HeadChange } from "../rules/heads";
+import { CGHS_SOURCE, PRICE_FACTOR, cghsPriceCheck, type PriceFlag } from "../rules/cghsRates";
 import { sealState } from "../server/resume";
 import { missingFacts, type DraftPolicy, type Question } from "./questions";
 
-export type StepId = "bill" | "policy" | "ask" | "quotes" | "lists" | "money" | "whatif" | "summary";
+export type StepId = "bill" | "policy" | "ask" | "quotes" | "lists" | "prices" | "money" | "whatif" | "summary";
 export type StepStatus = "running" | "done" | "skipped" | "warn" | "error";
 
 export type AgentEvent =
@@ -50,6 +51,8 @@ export interface AnalysisResult {
   models: string[];
   /** Facts the family gave when the agent asked, one line each. */
   answers: string[];
+  /** Tests and visits priced above twice the CGHS rate. Information only: it does not change the payout. */
+  priceCheck: { compared: number; flags: PriceFlag[]; source: typeof CGHS_SOURCE; factor: number };
   /** Extraction compared with the hand-labelled sample data, when a sample ran live. */
   extractionCheck?: { linesExpected: number; linesMatched: number; amountsMatched: number };
 }
@@ -354,6 +357,16 @@ async function computeAndReport(ctx: PausedCheck, answers: string[], emit: Emit,
         }`
       : "The wording has no standard lists. Item checks were skipped.",
   });
+  const prices = cghsPriceCheck(bill);
+  emit({
+    type: "step",
+    id: "prices",
+    status: prices.flags.length ? "warn" : prices.compared ? "done" : "skipped",
+    title: "Compared test and visit prices with CGHS rates",
+    detail: prices.compared
+      ? `${prices.compared} line(s) compared with the CGHS rate list of 13 October 2025. ${prices.flags.length} priced above ${PRICE_FACTOR} times the highest CGHS rate. This does not change the payout.`
+      : "No line names a test or visit on the CGHS list used here.",
+  });
   emit({
     type: "step",
     id: "money",
@@ -423,6 +436,7 @@ async function computeAndReport(ctx: PausedCheck, answers: string[], emit: Emit,
       headChanges,
       models: [...models],
       answers,
+      priceCheck: { ...prices, source: CGHS_SOURCE, factor: PRICE_FACTOR },
       extractionCheck,
     },
   });

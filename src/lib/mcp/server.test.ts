@@ -28,6 +28,7 @@ describe("MCP tools", () => {
     expect(r.insurer_likely_pays).toBe("₹1,08,020");
     expect(r.bill_total).toBe("₹2,79,200");
     expect((r.deductions as unknown[]).length).toBeGreaterThan(5);
+    expect(Array.isArray(r.prices_to_ask_about)).toBe(true);
   });
 
   it("asks for the room days on the typhoid sample, then continues with the answer", async () => {
