@@ -1,7 +1,8 @@
 import { MODEL, aiConfigured, describeApiError } from "../ai/client";
 import { extractBill, extractPolicy, type DocInput } from "../ai/extract";
 import { ruleSummary, writeSummary, type SummaryResult } from "../ai/summary";
-import { hospitalLetter } from "../engine/letters";
+import { hospitalLetter, insurerLetter } from "../engine/letters";
+import { wordingConflicts, type WordingConflict } from "./conflicts";
 import { formatINR, toPaise } from "../engine/money";
 import { computeSettlement, type SettleOptions } from "../engine/settle";
 import { BillSchema, PolicyTermsSchema, type Bill, type Citation, type PolicyTerms, type Settlement } from "../engine/types";
@@ -13,7 +14,7 @@ import { CGHS_SOURCE, PRICE_FACTOR, cghsPriceCheck, type PriceFlag } from "../ru
 import { sealState } from "../server/resume";
 import { missingFacts, type DraftPolicy, type Question } from "./questions";
 
-export type StepId = "bill" | "policy" | "ask" | "quotes" | "lists" | "prices" | "money" | "whatif" | "summary";
+export type StepId = "bill" | "policy" | "ask" | "quotes" | "lists" | "prices" | "money" | "wording" | "whatif" | "summary";
 export type StepStatus = "running" | "done" | "skipped" | "warn" | "error";
 
 export type AgentEvent =
@@ -41,6 +42,10 @@ export interface AnalysisResult {
   clauseChecks: ClauseCheck[];
   summary: SummaryResult;
   hospitalLetter: string | null;
+  /** A letter to the insurer's grievance officer; null when nothing is cut. */
+  insurerLetter: string | null;
+  /** Heads on which two clauses of the wording disagree, with the payout under each reading. */
+  wordingConflicts: WordingConflict[];
   /** What the family would pay with a room inside the limit; null when the room was within it. */
   roomWhatIf: { youPayPaise: number; payablePaise: number; costOfRoomPaise: number } | null;
   /** Policy terms that drive a cut in this result but whose quote was not found in the wording. */
@@ -377,6 +382,24 @@ async function computeAndReport(ctx: PausedCheck, answers: string[], emit: Emit,
     }`,
   });
 
+  const conflicts = wordingConflicts(bill, policy, policyText, settleOpts);
+  emit({
+    type: "step",
+    id: "wording",
+    status: !policy.proportionate.applies ? "skipped" : conflicts.length ? "warn" : "done",
+    title: "Looked for clauses that disagree",
+    detail: !policy.proportionate.applies
+      ? "The wording has no proportionate deduction."
+      : conflicts.length
+        ? conflicts
+            .map(
+              (c) =>
+                `${c.headLabel}: ${c.includeClause.ref} puts it at the room rate, ${c.excludeClause.ref} leaves it out. The other reading pays ${formatINR(c.differencePaise)} ${c.shownReading === "included" ? "more" : "less"}.`,
+            )
+            .join(" ")
+        : "No two clauses disagree on what is paid at the room rate.",
+  });
+
   const whatIf = roomWhatIf(bill, policy, settlement, settleOpts);
   emit({
     type: "step",
@@ -431,6 +454,12 @@ async function computeAndReport(ctx: PausedCheck, answers: string[], emit: Emit,
       clauseChecks,
       summary,
       hospitalLetter: hospitalLetter(settlement, { hospital: bill.hospital, policyName: policy.name, policyUin: policy.uin }),
+      insurerLetter: insurerLetter(
+        settlement,
+        { hospital: bill.hospital, policyName: policy.name, policyUin: policy.uin },
+        { conflicts: conflicts.filter((c) => c.shownReading === "included"), unconfirmedTerms },
+      ),
+      wordingConflicts: conflicts,
       roomWhatIf: whatIf,
       unconfirmedTerms,
       headChanges,

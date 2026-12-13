@@ -3,13 +3,13 @@ import { LIST_TITLES, STANDARD_ITEMS } from "../rules/standardLists";
 import { FILED_WORDING_TEXT } from "./filedWordingText";
 
 /**
- * Four sample cases for the demo. The bills are invented and labelled as
+ * Five sample cases for the demo. The bills are invented and labelled as
  * samples. Case "knee" uses a real public filed wording, so its clause
  * quotes are checked against real policy text at run time.
  */
 
 export interface SampleCase {
-  id: "knee" | "dengue" | "cataract" | "typhoid";
+  id: "knee" | "dengue" | "cataract" | "typhoid" | "pneumonia";
   title: string;
   story: string;
   billText: string;
@@ -240,6 +240,83 @@ const typhoidBill: Bill = {
   ],
 };
 
+
+const CONFLICT_WORDING = `DEMO CARE HEALTH PLAN - SAMPLE POLICY WORDING
+This is a sample wording written for a demonstration. It is not a real insurance product. Two of its clauses disagree on purpose, as real wordings sometimes do.
+
+Section C.1 Room rent: We will pay room rent, boarding and nursing charges up to 1% of the Sum Insured per day.
+Section C.2 ICU: We will pay ICU charges up to 2% of the Sum Insured per day.
+Section C.3 Hospital expenses: Surgeon, anaesthetist and doctor fees, operation theatre charges and diagnostic tests shall be payable at the rate applicable to the eligible room category.
+Section C.4 Proportionate deduction: If the Insured Person occupies a room with rent higher than the eligible limit, the Associated Medical Expenses shall be payable in the proportion that the eligible room rent bears to the actual room rent. Proportionate deduction shall not apply to pharmacy, consumables, implants and diagnostics.
+Section C.5 Ambulance: We will pay ambulance charges up to Rs. 2,000 per hospitalisation.
+Section D.1 Co-payment: No co-payment applies to this policy.
+Section E.1 Non-medical expenses: The expenses that are not covered in this policy are placed under List I of Annexure I. The expenses that are to be subsumed into room charges, procedure charges or costs of treatment are placed under List II, List III and List IV of Annexure I respectively.
+
+ANNEXURE I
+${annexureText()}
+`;
+
+const C3 = {
+  ref: "Section C.3",
+  quote: "Surgeon, anaesthetist and doctor fees, operation theatre charges and diagnostic tests shall be payable at the rate applicable to the eligible room category.",
+};
+const C4 = { ref: "Section C.4", quote: "Proportionate deduction shall not apply to pharmacy, consumables, implants and diagnostics." };
+
+/** The shown figures take the stricter reading (C.3); the conflict shows what C.4 would pay. */
+const conflictPolicy: PolicyTerms = {
+  name: "Demo Care Health Plan (sample wording)",
+  sumInsured: 500000,
+  roomRent: {
+    type: "percent_of_si",
+    percent: 1,
+    clause: { ref: "Section C.1", quote: "We will pay room rent, boarding and nursing charges up to 1% of the Sum Insured per day." },
+  },
+  roomIncludesNursing: true,
+  icu: { type: "percent_of_si", percent: 2, clause: { ref: "Section C.2", quote: "We will pay ICU charges up to 2% of the Sum Insured per day." } },
+  proportionate: {
+    applies: true,
+    appliesTo: ["surgeon_fees", "anaesthetist_fees", "doctor_fees", "ot_charges", "procedure_charges", "diagnostics"],
+    clause: {
+      ref: "Section C.4",
+      quote: "the Associated Medical Expenses shall be payable in the proportion that the eligible room rent bears to the actual room rent.",
+    },
+    disputed: [{ head: "diagnostics", includeClause: C3, excludeClause: C4 }],
+  },
+  copayPercent: 0,
+  copayClause: { ref: "Section D.1", quote: "No co-payment applies to this policy." },
+  deductible: 0,
+  subLimits: [],
+  ambulanceLimit: 2000,
+  ambulanceClause: { ref: "Section C.5", quote: "We will pay ambulance charges up to Rs. 2,000 per hospitalisation." },
+  usesStandardLists: true,
+  listsClause: { ref: "Section E.1", quote: "The expenses that are not covered in this policy are placed under List I of Annexure I." },
+};
+
+const pneumoniaBill: Bill = {
+  hospital: "Sample Care Hospital, Jaipur",
+  lines: [
+    { id: "b1", description: "ICU charges", category: "icu", amount: 18000, days: 2 },
+    { id: "b2", description: "Room rent - Single room", category: "room", amount: 18000, days: 3 },
+    { id: "b3", description: "Nursing charges", category: "nursing", amount: 3000 },
+    { id: "b4", description: "Pulmonologist visits", category: "doctor_fees", amount: 6000 },
+    { id: "b5", description: "Intensivist visits", category: "doctor_fees", amount: 3000 },
+    { id: "b6", description: "Pharmacy", category: "pharmacy", amount: 26400 },
+    { id: "b7", description: "Oxygen charges (hours)", category: "blood_oxygen", amount: 6000 },
+    { id: "b8", description: "Nebulization", category: "procedure_charges", amount: 2000 },
+    { id: "b9", description: "Chest X-ray", category: "diagnostics", amount: 900 },
+    { id: "b10", description: "CT chest (plain)", category: "diagnostics", amount: 6500 },
+    { id: "b11", description: "Blood culture", category: "diagnostics", amount: 1200 },
+    { id: "b12", description: "CBC", category: "diagnostics", amount: 1200 },
+    { id: "b13", description: "Arterial blood gas (ABG)", category: "diagnostics", amount: 3600 },
+    { id: "b14", description: "Pulse oximeter charges", category: "other", amount: 1000 },
+    { id: "b15", description: "Nebulizer mask kit", category: "consumables", amount: 350 },
+    { id: "b16", description: "Examination gloves", category: "consumables", amount: 750 },
+    { id: "b17", description: "Thermometer", category: "consumables", amount: 200 },
+    { id: "b18", description: "Attendant bed charges", category: "other", amount: 1500 },
+    { id: "b19", description: "Ambulance (home to hospital)", category: "ambulance", amount: 2000 },
+  ],
+};
+
 export const SAMPLE_CASES: readonly SampleCase[] = [
   {
     id: "knee",
@@ -280,6 +357,16 @@ export const SAMPLE_CASES: readonly SampleCase[] = [
     policy: demoPolicy(300000),
     policyText: DEMO_WORDING,
     policyLabel: "Demo wording written for this app",
+  },
+  {
+    id: "pneumonia",
+    title: "Pneumonia, two clauses disagree",
+    story: "One clause pays diagnostics at the room rate, another exempts them. The check shows both payouts and drafts the letter to the insurer.",
+    bill: pneumoniaBill,
+    billText: billText(pneumoniaBill.hospital!, "Patient: Sample Patient E | Diagnosis: Pneumonia | ICU 2 days, room 3 days", pneumoniaBill),
+    policy: conflictPolicy,
+    policyText: CONFLICT_WORDING,
+    policyLabel: "Demo wording written for this app, with two clauses that disagree",
   },
 ];
 

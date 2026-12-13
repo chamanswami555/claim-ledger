@@ -107,6 +107,11 @@ export const PolicyTermsSchema = z.object({
     /** An ICU above its limit also starts the deduction (for example "as under 2.1 and 2.2"). */
     includesIcu: z.boolean().optional(),
     clause: CitationSchema.optional(),
+    /** Heads on which two clauses of the wording disagree: one puts the head at the room rate, one leaves it out. */
+    disputed: z
+      .array(z.object({ head: CategorySchema, includeClause: CitationSchema, excludeClause: CitationSchema }))
+      .max(5)
+      .optional(),
   }),
   copayPercent: z.number().min(0).max(100).default(0),
   copayClause: CitationSchema.optional(),

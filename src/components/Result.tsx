@@ -41,6 +41,35 @@ export function Result({ result }: { result: AnalysisResult }) {
         </p>
       )}
 
+      {result.wordingConflicts.length > 0 && (
+        <div className="conflicts" role="note">
+          <h3>The policy wording says two things</h3>
+          {result.wordingConflicts.map((c) => (
+            <div key={c.head} className="conflict">
+              <p>
+                <strong>{c.headLabel}.</strong> One clause pays it at the room rate, another leaves it out. The figures above use{" "}
+                {c.shownReading === "included" ? c.includeClause.ref : c.excludeClause.ref}.
+              </p>
+              <div className="conflict-pair">
+                <figure>
+                  <blockquote className="quote">{c.includeClause.quote}</blockquote>
+                  <figcaption className="small muted">
+                    {c.includeClause.ref}: insurer pays <span className="num">{formatINR(c.payableIfIncludedPaise)}</span>
+                  </figcaption>
+                </figure>
+                <figure>
+                  <blockquote className="quote">{c.excludeClause.quote}</blockquote>
+                  <figcaption className="small muted">
+                    {c.excludeClause.ref}: insurer pays <span className="num">{formatINR(c.payableIfExcludedPaise)}</span>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+          ))}
+          <p className="small muted">Both quotes were found word for word in the wording. The letter to the insurer below asks for the reading that pays.</p>
+        </div>
+      )}
+
       {(roomWhatIf || s.removablePaise > 0) && (
         <div className="callout">
           {roomWhatIf ? (
@@ -249,7 +278,16 @@ export function Result({ result }: { result: AnalysisResult }) {
           )}
         </div>
         <div>
-          {result.hospitalLetter ? <LetterBlock text={result.hospitalLetter} /> : <p className="muted">No items for the hospital to remove.</p>}
+          {result.hospitalLetter ? (
+            <LetterBlock title="Letter to the billing desk" text={result.hospitalLetter} />
+          ) : (
+            <p className="muted">No items for the hospital to remove.</p>
+          )}
+          {result.insurerLetter && (
+            <div className="letter-gap">
+              <LetterBlock title="Letter to the insurer" text={result.insurerLetter} />
+            </div>
+          )}
           <div className="rights-quoted">
             <h4>At discharge, show these</h4>
             {DISCHARGE_RIGHTS.map((r) => (
@@ -267,7 +305,7 @@ export function Result({ result }: { result: AnalysisResult }) {
   );
 }
 
-function LetterBlock({ text }: { text: string }) {
+function LetterBlock({ title, text }: { title: string; text: string }) {
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   async function copy() {
     try {
@@ -280,12 +318,12 @@ function LetterBlock({ text }: { text: string }) {
   return (
     <>
       <div className="block-head">
-        <h3>Letter to the billing desk</h3>
+        <h3>{title}</h3>
         <button type="button" className="btn btn--small" onClick={copy}>
           {copied === "done" ? "Copied" : copied === "failed" ? "Copy failed: select the text" : "Copy letter"}
         </button>
       </div>
-      <pre className="letter" tabIndex={0} aria-label="Letter text">
+      <pre className="letter" tabIndex={0} aria-label={`${title}, text`}>
         {text}
       </pre>
     </>

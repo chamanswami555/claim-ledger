@@ -102,7 +102,13 @@ const PolicyOut = z.object({
   roomRent: CapOut,
   roomIncludesNursing: z.boolean(),
   icu: CapOut,
-  proportionate: z.object({ applies: z.boolean(), appliesTo: z.array(z.enum(CATEGORIES)), includesIcu: z.boolean(), clause: Clause.nullable() }),
+  proportionate: z.object({
+    applies: z.boolean(),
+    appliesTo: z.array(z.enum(CATEGORIES)),
+    includesIcu: z.boolean(),
+    clause: Clause.nullable(),
+    disputed: z.array(z.object({ head: z.enum(CATEGORIES), includeClause: Clause, excludeClause: Clause })),
+  }),
   copay: z.object({ percent: z.number(), clause: Clause.nullable() }),
   deductible: z.object({ amount: z.number(), clause: Clause.nullable() }),
   subLimits: z.array(
@@ -126,7 +132,7 @@ Rules:
 - For every term you return, give clause.ref (the clause or section number as printed) and clause.quote: the exact words copied from the wording, 10 to 60 words, no paraphrase, no ellipsis. A program checks each quote against the document text and rejects any quote that is not there word for word.
 - roomRent and icu: "percent_of_si" with percent when the limit is a percentage of the sum insured per day; "fixed" with perDay in rupees for a fixed amount per day; "none" when there is no limit or only a room category without an amount.
 - roomIncludesNursing: true when the room limit covers nursing too (for example "room, boarding and nursing expenses").
-- proportionate: applies is true when the wording pays other expenses at the rate of the eligible room when a higher room is taken. appliesTo lists the expense heads it names, using these heads: ${CATEGORIES.join(", ")}. Leave out heads that the wording exempts. includesIcu is true when the wording ties the deduction to the ICU limit as well as the room limit.
+- proportionate: applies is true when the wording pays other expenses at the rate of the eligible room when a higher room is taken. appliesTo lists the expense heads it names, using these heads: ${CATEGORIES.join(", ")}. Leave out heads that the wording exempts. disputed lists only the heads on which two clauses of the wording disagree: one clause puts the head at the room rate and another clause leaves it out or exempts it. For each, give both clauses with their exact words. Leave disputed empty when the clauses agree. includesIcu is true when the wording ties the deduction to the ICU limit as well as the room limit.
 - copay.percent and deductible.amount: 0 when there is none.
 - subLimits: only limits with a rupee amount for a named disease, procedure or expense head that apply to charges on a hospital bill. Leave out limits that apply only to bills paid outside the hospital bill, fees paid in cash, or benefits other than hospitalisation. For a disease or procedure, give keywords (short words that appear in bill lines for it, for example "cataract") and leave categories empty. Use categories only for a limit on a whole expense head (for example all ambulance charges). wholeClaim is true when the limit includes all charges of the claim (for example "inclusive of all charges"). perEye is true when the limit applies for each eye.
 - ambulance.limit: the rupee maximum per claim if the wording gives one; else null. ambulance.percentOfSi: the percentage of the sum insured if the wording gives one; else null. When both are given, the lower applies.
@@ -169,6 +175,13 @@ export async function extractPolicy(doc: DocInput, signal?: AbortSignal): Promis
         appliesTo: [...new Set(o.proportionate.appliesTo)],
         includesIcu: o.proportionate.includesIcu,
         clause: toCitation(o.proportionate.clause),
+        disputed: o.proportionate.disputed
+          .slice(0, 5)
+          .flatMap((d) => {
+            const includeClause = toCitation(d.includeClause);
+            const excludeClause = toCitation(d.excludeClause);
+            return includeClause && excludeClause ? [{ head: d.head, includeClause, excludeClause }] : [];
+          }),
       },
       copayPercent: clamp(o.copay.percent || 0, 0, 100),
       copayClause: toCitation(o.copay.clause),

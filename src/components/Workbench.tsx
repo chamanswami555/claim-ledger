@@ -13,10 +13,11 @@ const CASES = [
   { id: "dengue", title: "Dengue, 4 days", story: "Many small lines that should not be billed." },
   { id: "cataract", title: "Cataract surgery, day care", story: "A per-eye sub-limit decides the payout." },
   { id: "typhoid", title: "Typhoid, days not on the bill", story: "The agent asks for the day count before it computes." },
+  { id: "pneumonia", title: "Pneumonia, two clauses disagree", story: "Two clauses say different things. See both payouts." },
 ] as const;
 type CaseId = (typeof CASES)[number]["id"];
 
-const STEP_ORDER: StepId[] = ["bill", "policy", "ask", "quotes", "lists", "prices", "money", "whatif", "summary"];
+const STEP_ORDER: StepId[] = ["bill", "policy", "ask", "quotes", "lists", "prices", "money", "wording", "whatif", "summary"];
 const STATE_LABEL: Record<StepStatus, string> = { running: "Working", done: "Done", skipped: "Loaded", warn: "Check", error: "Failed" };
 
 interface StepView {

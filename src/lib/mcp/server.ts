@@ -64,6 +64,15 @@ function done(r: AnalysisResult, steps: string[]) {
     answers_used: r.answers,
     summary: r.summary.text,
     hospital_letter: r.hospitalLetter,
+    wording_conflicts: r.wordingConflicts.map((c) => ({
+      head: c.headLabel,
+      include_clause: c.includeClause,
+      exclude_clause: c.excludeClause,
+      figures_use: c.shownReading === "included" ? "the clause that includes it" : "the clause that leaves it out",
+      insurer_pays_if_included: formatINR(c.payableIfIncludedPaise),
+      insurer_pays_if_excluded: formatINR(c.payableIfExcludedPaise),
+    })),
+    insurer_letter: r.insurerLetter,
     warnings: s.warnings,
     trace: steps,
     note: "A prediction from the policy wording, not legal advice. The insurer decides.",
@@ -106,8 +115,8 @@ export function buildMcpServer(ctx: McpContext): McpServer {
     {
       title: "Check a sample hospital bill",
       description:
-        "Check one of four sample Indian hospital bills against its health policy wording. Free and instant: uses hand-labelled data, no AI reading. Returns what the insurer will likely pay, each deduction with its policy clause, and a letter to the hospital. The typhoid sample has no room day count, so it returns needs_answers first.",
-      inputSchema: { sample_id: z.enum(["knee", "dengue", "cataract", "typhoid"]).describe("Which sample bill to check.") },
+        "Check one of five sample Indian hospital bills against its health policy wording. Free and instant: uses hand-labelled data, no AI reading. Returns what the insurer will likely pay, each deduction with its policy clause, and letters to the hospital and to the insurer. The typhoid sample has no room day count, so it returns needs_answers first. The pneumonia sample has two clauses that disagree, so it returns both payouts.",
+      inputSchema: { sample_id: z.enum(["knee", "dengue", "cataract", "typhoid", "pneumonia"]).describe("Which sample bill to check.") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ sample_id }) => {

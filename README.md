@@ -22,10 +22,12 @@ It is built for families in India who wait at the billing desk on the day of dis
   - Sub-limits by procedure, the ambulance limit, the deductible, co-pay and the sum insured.
 - **Asks instead of guessing.** If the bill gives no day count for a room or ICU line, or the wording gives no sum insured, the agent stops and asks one clear question. It asks only when the fact changes the money (a day count matters only under a per-day limit). It then continues without reading the documents again. On the typhoid sample, 4 days gives ₹28,250 from the insurer and 8 days gives ₹42,650, which is why it does not guess.
 - **Checks test prices against CGHS rates.** 28 rates (20 lab tests, 6 scans, the ECG and the inpatient doctor visit) are compared with the CGHS rate list notified on 3 October 2025 (effective 13 October 2025), Tier I city, super speciality column, the highest of the three. A line is shown when it costs more than twice that rate per test or visit. This is information for the family to ask about; it does not change what the insurer pays. Lines that name several tests at once are not compared.
+- **Shows both payouts when the wording contradicts itself.** Some wordings put a head (for example diagnostics or oxygen) at the room rate in one clause and exempt it in another. The model reports both clauses; code keeps the conflict only if both quotes are found word for word in the wording, then computes what the insurer pays under each reading. The pneumonia sample shows one: ₹84,828.57 under one clause, ₹88,657.14 under the other.
 - **Works from other agents.** The same check is an MCP server at `/api/mcp` (Streamable HTTP, stateless) with three tools: `check_sample_claim`, `check_claim` and `continue_claim_check`.
 - **Shows its work.** Every cut has a reason and the clause it comes from. Each policy term the model reads comes with the quoted words of its clause, and a program checks each of those quotes against the policy text and flags any quote that is not there word for word.
 - **Says what the family can do now.**
   - A letter to the billing desk that lists the items that belong in room, procedure or treatment charges.
+  - A letter to the insurer's grievance officer. It asks for the policy clause behind every deduction, quoting IRDAI's rule that a partly disallowed claim must come with "full details giving reference to the specific terms and conditions of the policy document" (Master Circular, 29 May 2024, para 17(b)). Where two clauses disagree, it asks for the reading that pays and states the amount.
   - A "what if" for the room: what the family would pay with a room inside the limit.
   - The IRDAI discharge rules: the insurer must give final authorization within three hours of the hospital's request, and pays the extra charges for any delay past three hours (Master Circular on Health Insurance Business, 29 May 2024, paras 15 and 16).
 
@@ -86,13 +88,14 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | Check | Result |
 |---|---|
 | List matcher on 127 bill lines it had not seen (85 listed items, 42 payable lines), first run | 83 of 85 matched to the exact Annexure item; 0 of 42 payable lines wrongly cut |
-| Clause quotes in the three samples | All found word for word in the policy text |
+| Clause quotes in the five samples | All found word for word in the policy text |
 | IRDAI discharge-rule quotes | All found word for word in the circular text |
 | Live reading of the knee sample by the model (three runs, 13 Dec 2026) | All runs: all 23 bill amounts match the hand labels and every policy quote was found word for word (18 of 18, 17 of 17, 17 of 17). Before the head rules: ₹1,08,020 in one run and ₹1,06,220 in the other, because the model put physiotherapy under a treatment head that clause 2.4 reduces in proportion. After the head rules: the model again read physiotherapy as procedure charges, the rule set it back to "other", and the insurer pays ₹1,08,020, the same as the hand labels |
 | Live reading of the typhoid bill through the MCP tool `check_claim` (13 Dec 2026, local and live site) | The model found no day count and no sum insured, so the agent asked for both. With 4 days and ₹3,00,000 the insurer pays ₹28,250, the same as the hand-labelled data |
 | CGHS rates used by the price check | 28 of 28 rates checked by a script against the text of the notified Annexure I, Tier I table: 0 mismatches |
 | Reading test: 3 bills the model had not seen, each uploaded as a text PDF and as a tilted, shaded, blurred phone-style photo, with the New India wording PDF and sum insured ₹5,00,000 (6 runs, 13 Dec 2026) | Every run read every line: 57 of 57 lines and amounts, 57 of 57 heads, all room and ICU days. No subtotal, "advance paid" or "balance due" row was taken as a line. The insurer's payout equals the result on the hand labels to the paisa in 6 of 6 runs |
 | The same bills with a second insurer's wording: Oriental Mediclaim Insurance Policy (Individual), UIN OICHLIP25048V052425 (5 runs) | Every line and head read; 7 of 7 quotes found in each run. The payout equals the hand labels in 3 of 5 runs. In 2 runs of the pneumonia bill the model also paid oxygen at the room rate (₹1,714 more cut). The wording supports both readings: clause 3.1(a) puts "Blood, Oxygen" under the room rate, while clause 5.31 and the list in 5.35 do not name oxygen |
+| Clauses that disagree, on the Oriental wording with the pneumonia bill (PDF and photo, 2 runs) | Both runs reported the same real conflict: clause 3.1 A(a) puts diagnostics at the room rate, clause 5.31 exempts them. Both quotes were found word for word, and the two readings differ by ₹3,828.57 (₹83,114.28 or ₹86,942.85). Neither run reported oxygen as a conflict |
 | Same bills, two policies | The insurer pays a different amount under each wording (for example ₹1,09,038 under New India and ₹1,10,208 under Oriental for the appendix bill), which is why the check reads the family's own policy |
 | Live site, phone-style photo of the gallbladder bill with the New India wording PDF (13 Dec 2026) | 18 of 18 lines, 17 of 17 quotes, payout equal to the hand labels (₹65,130.78) after the fix below |
 | Unit tests | 157 pass (`npm test`) |
@@ -160,7 +163,7 @@ eval/reading/           reading test: 3 synthetic bills (PDF, photo), hand label
 - **Upload size.** Some hosts cap a request body at about 4.5 MB, so a bill and a policy uploaded together must stay under 4.4 MB. The page checks this before upload.
 - **CGHS price check** covers 28 rates: 20 lab tests, 6 scans, the ECG and the inpatient doctor visit. CGHS rates bind CGHS hospitals, not every private hospital, so a flagged price is a question to ask, not an error.
 - **MCP tools** use the same rate limits as the page. `check_claim` takes text, not files.
-- **Wordings that say two things.** When two clauses of a wording disagree (for example on whether oxygen is paid at the room rate), the model picks one reading. The figures show which heads were reduced, so the family can check.
+- **Wordings that say two things.** A conflict is shown only when the model reports it and both quotes are found in the wording. Conflicts are checked for the heads paid at the room rate (the proportionate deduction), not for other terms. The headline figures use one reading; the other is shown beside it.
 - **Head rules** cover common bill wording. A line they do not match keeps the head the model chose.
 
 ## Sources

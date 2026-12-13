@@ -208,6 +208,14 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
 .callout { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap-columns); padding: var(--space-lg); background: var(--color-sheet); border: var(--rule-hair) solid var(--color-rule); }
 .callout .num { grid-column: 1 / span 4; text-align: left; font-size: var(--text-2xl); color: var(--color-cut); font-weight: 500; font-variant-numeric: tabular-nums; }
 .callout p { grid-column: 5 / span 8; }
+.conflicts { display: grid; gap: var(--space-md); padding: var(--space-lg); border: var(--rule-hair) solid var(--color-warn); background: var(--color-sheet); }
+.conflicts h3 { font-size: var(--text-title); }
+.conflict { display: grid; gap: var(--space-sm); }
+.conflict-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
+.conflict-pair figure { margin: 0; display: grid; grid-template-rows: 1fr auto; gap: var(--space-xs); }
+.conflict-pair .num { color: var(--color-ink); font-weight: 500; }
+@media (max-width: 700px) { .conflict-pair { grid-template-columns: minmax(0, 1fr); } }
+.letter-gap { margin-top: var(--space-xl); }
 .caution { padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-warn); background: var(--color-sheet); color: var(--color-ink); max-width: 72ch; }
 .summary { font-size: var(--text-lead); line-height: 1.5; max-width: 62ch; color: var(--color-ink); }
 .provenance { font: 400 var(--text-xs)/1.5 var(--font-outlier); color: var(--color-muted); margin-top: var(--space-xs); }
