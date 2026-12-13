@@ -1,0 +1,253 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { AgentEvent, AnalysisResult, StepId, StepStatus } from "@/lib/pipeline/analyze";
+import { Result } from "./Result";
+
+const CASES = [
+  { id: "knee", title: "Knee replacement, deluxe room", story: "Rs. 7,500 room, Rs. 3,000 limit. Real filed wording." },
+  { id: "dengue", title: "Dengue, 4 days", story: "Many small lines that should not be billed." },
+  { id: "cataract", title: "Cataract surgery, day care", story: "A per-eye sub-limit decides the payout." },
+] as const;
+type CaseId = (typeof CASES)[number]["id"];
+
+const STEP_ORDER: StepId[] = ["bill", "policy", "quotes", "lists", "money", "whatif", "summary"];
+const STATE_LABEL: Record<StepStatus, string> = { running: "Working", done: "Done", skipped: "Loaded", warn: "Check", error: "Failed" };
+
+interface StepView {
+  id: StepId;
+  status: StepStatus;
+  title: string;
+  detail?: string;
+}
+
+type Phase = { kind: "idle" } | { kind: "running" } | { kind: "error"; message: string } | { kind: "done" };
+
+export function Workbench() {
+  const [tab, setTab] = useState<"samples" | "upload">("samples");
+  const [caseId, setCaseId] = useState<CaseId>("knee");
+  const [live, setLive] = useState(false);
+  const [steps, setSteps] = useState<StepView[]>([]);
+  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const run = useCallback(async (body: { kind: "json"; payload: unknown } | { kind: "form"; form: FormData }) => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setSteps([]);
+    setResult(null);
+    setPhase({ kind: "running" });
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        signal: ctrl.signal,
+        ...(body.kind === "json"
+          ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body.payload) }
+          : { body: body.form }),
+      });
+      if (!res.ok || !res.body) {
+        const msg = await res.json().then((j: { error?: string }) => j.error).catch(() => null);
+        setPhase({ kind: "error", message: msg ?? `The server answered ${res.status}.` });
+        return;
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finished = false;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).trim();
+          buffer = buffer.slice(nl + 1);
+          if (!line) continue;
+          const e = JSON.parse(line) as AgentEvent;
+          if (e.type === "step") {
+            setSteps((prev) => {
+              const next = prev.filter((s) => s.id !== e.id);
+              next.push({ id: e.id, status: e.status, title: e.title, detail: e.detail });
+              return next.sort((a, b) => STEP_ORDER.indexOf(a.id) - STEP_ORDER.indexOf(b.id));
+            });
+          } else if (e.type === "result") {
+            finished = true;
+            setResult(e.result);
+            setPhase({ kind: "done" });
+          } else {
+            finished = true;
+            setPhase({ kind: "error", message: e.message });
+          }
+        }
+      }
+      if (!finished) setPhase({ kind: "error", message: "The connection closed before the check finished. Try again." });
+    } catch (err) {
+      if ((err as Error).name === "AbortError") return;
+      setPhase({ kind: "error", message: "The server could not be reached. Check the connection and try again." });
+    }
+  }, []);
+
+  const runSample = useCallback((id: CaseId, withAi: boolean) => run({ kind: "json", payload: { sampleId: id, live: withAi } }), [run]);
+
+  // Deep links: /?case=knee#check runs a sample; /?tab=upload#check opens the upload form.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const c = params.get("case");
+      if (params.get("tab") === "upload") setTab("upload");
+      else if (c && CASES.some((x) => x.id === c)) {
+        setCaseId(c as CaseId);
+        void runSample(c as CaseId, false);
+      }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [runSample]);
+
+  useEffect(() => {
+    if (phase.kind === "done") resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [phase.kind]);
+
+  function selectTab(next: "samples" | "upload") {
+    setTab(next);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("case");
+    if (next === "upload") url.searchParams.set("tab", "upload");
+    else url.searchParams.delete("tab");
+    window.history.replaceState(null, "", url);
+  }
+
+  function onSubmitUpload(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    for (const k of ["billFile", "policyFile"]) {
+      const f = form.get(k);
+      if (f instanceof File && f.size === 0) form.delete(k);
+    }
+    void run({ kind: "form", form });
+  }
+
+  const busy = phase.kind === "running";
+
+  return (
+    <div>
+      <div className="tabs" role="tablist" aria-label="Choose what to check">
+        <button type="button" role="tab" id="tab-samples" aria-selected={tab === "samples"} aria-controls="panel-samples" className="tab" onClick={() => selectTab("samples")}>
+          Sample bills
+        </button>
+        <button type="button" role="tab" id="tab-upload" aria-selected={tab === "upload"} aria-controls="panel-upload" className="tab" onClick={() => selectTab("upload")}>
+          Your documents
+        </button>
+      </div>
+
+      <div className="bench">
+        <div className="bench-input">
+          {tab === "samples" ? (
+            <div role="tabpanel" id="panel-samples" aria-labelledby="tab-samples" className="bench-input">
+              <fieldset className="cases" style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend className="visually-hidden">Sample case</legend>
+                {CASES.map((c) => (
+                  <label className="case" key={c.id}>
+                    <input type="radio" name="case" value={c.id} checked={caseId === c.id} onChange={() => setCaseId(c.id)} />
+                    <span>
+                      <span className="case-title">{c.title}</span>
+                      <br />
+                      <span className="case-story">{c.story}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              <label className="toggle">
+                <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
+                <span>
+                  Let the AI read the sample documents live
+                  <br />
+                  <span className="muted small">About a minute. Off: instant, hand-labelled data.</span>
+                </span>
+              </label>
+              <div>
+                <button type="button" className="btn btn--primary" onClick={() => runSample(caseId, live)} disabled={busy} aria-busy={busy}>
+                  {busy ? "Checking" : "Check this bill"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form role="tabpanel" id="panel-upload" aria-labelledby="tab-upload" ref={formRef} className="bench-input" onSubmit={onSubmitUpload}>
+              <div className="field">
+                <label className="field-label" htmlFor="billFile">
+                  Itemised hospital bill
+                </label>
+                <input className="file" id="billFile" name="billFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" />
+                <span className="field-hint">PDF or photo, up to 4 MB. Or paste the text below.</span>
+                <textarea className="textarea" name="billText" aria-label="Bill text" placeholder="Paste the bill lines here if you have no file." />
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="policyFile">
+                  Policy wording
+                </label>
+                <input className="file" id="policyFile" name="policyFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" />
+                <span className="field-hint">The full wording PDF, not the schedule. A PDF with text lets us check every quote.</span>
+                <textarea className="textarea" name="policyText" aria-label="Policy text" placeholder="Or paste the wording text." />
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="sumInsured">
+                  Sum insured still available, in rupees
+                </label>
+                <input className="input" id="sumInsured" name="sumInsured" inputMode="numeric" autoComplete="off" placeholder="For example 500000" />
+                <span className="field-hint">Leave empty if the wording states it.</span>
+              </div>
+              <div>
+                <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
+                  {busy ? "Checking" : "Check my bill"}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        <div className="bench-trace" aria-live="polite">
+          <div className="block-head">
+            <h3>What the agent is doing</h3>
+          </div>
+          {phase.kind === "idle" && steps.length === 0 && (
+            <div className="empty">
+              <p>Start a check to see each step as it runs.</p>
+            </div>
+          )}
+          {(steps.length > 0 || busy) && (
+            <ol className="trace">
+              {steps.map((s) => (
+                <li className="step" key={s.id} data-status={s.status}>
+                  <span className="step-state">{STATE_LABEL[s.status]}</span>
+                  <span>
+                    <span className="step-title">{s.title}</span>
+                    {s.detail && <span className="step-detail"> {s.detail}</span>}
+                  </span>
+                </li>
+              ))}
+              {busy && (
+                <li className="step" data-status="running">
+                  <span className="step-state">Working</span>
+                  <span className="skeleton" aria-hidden="true" />
+                </li>
+              )}
+            </ol>
+          )}
+          {phase.kind === "error" && (
+            <div className="error-box" role="alert">
+              <p>{phase.message}</p>
+              <p className="muted small">No figures are shown when a step fails, so nothing on screen is a guess.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div ref={resultRef} style={{ scrollMarginTop: "var(--space-lg)" }}>
+        {result && <Result result={result} />}
+      </div>
+    </div>
+  );
+}

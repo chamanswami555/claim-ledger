@@ -1,0 +1,199 @@
+import Link from "next/link";
+import { Workbench } from "@/components/Workbench";
+import { BRAND } from "@/lib/brand";
+import { CIRCULAR, DISCHARGE_RIGHTS, ESCALATION } from "@/lib/engine/letters";
+import { formatINR } from "@/lib/engine/money";
+import { computeSettlement } from "@/lib/engine/settle";
+import { LISTS_SOURCE, STANDARD_ITEMS } from "@/lib/rules/standardLists";
+import { getSample } from "@/lib/samples/cases";
+import { ledgerRows } from "@/lib/view/ledger";
+
+const HERO_ROWS = ["b1", "b2", "b11", "b13", "b23"];
+
+function heroData() {
+  const sample = getSample("knee")!;
+  const s = computeSettlement(sample.bill, sample.policy);
+  const rows = ledgerRows(s).filter((r) => HERO_ROWS.includes(r.id));
+  const shownBilled = rows.reduce((t, r) => t + r.billedPaise, 0);
+  const shownPayable = rows.reduce((t, r) => t + r.payablePaise, 0);
+  const otherLines = s.lines.length - rows.length;
+  return { s, rows, shownBilled, shownPayable, otherLines };
+}
+
+export default function Home() {
+  const { s, rows, otherLines } = heroData();
+  return (
+    <>
+      <header className="topbar">
+        <div className="container">
+          <Link className="wordmark" href="/">
+            {BRAND.name}
+          </Link>
+          <nav aria-label="Main">
+            <a href="#how" className="hide-narrow">
+              How it works
+            </a>
+            <a className="btn btn--small" href="#check">
+              Check a bill
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <main id="main">
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="container hero-grid">
+            <div className="hero-copy">
+              <h1 id="hero-title">See what insurance won&rsquo;t pay, before discharge.</h1>
+              <p className="lead">Add the bill and the policy. Every cut shows its clause.</p>
+              <div className="hero-actions">
+                <a className="btn btn--primary" href="?case=knee#check">
+                  Try the sample bill
+                </a>
+                <a className="btn" href="?tab=upload#check">
+                  Check your own bill
+                </a>
+              </div>
+            </div>
+
+            <figure className="hero-sheet sheet" aria-label="Sample bill checked against a policy wording">
+              <div className="sheet-head">
+                <h2>Knee replacement, 5 days</h2>
+                <span className="num">{formatINR(s.billTotalPaise)}</span>
+              </div>
+              <div className="table-scroll">
+                <table className="ledger ledger-stack">
+                  <thead>
+                    <tr>
+                      <th scope="col">Bill line</th>
+                      <th scope="col" className="num">
+                        Billed
+                      </th>
+                      <th scope="col" className="num">
+                        Insurer pays
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => {
+                      const cut = r.payablePaise < r.billedPaise;
+                      return (
+                        <tr key={r.id} className={`${cut ? "cut" : ""} ${r.id === "b1" ? "point" : ""}`}>
+                          <td>
+                            <div className="desc">{r.description.replace(/ - Deluxe single room, incl\. nursing \(Rs\. 7,500 per day\)/, ", deluxe single")}</div>
+                            {cut && (
+                              <div className="why">
+                                {r.notes[0].replace(/ \(List [IV]+\)(:.*)?$/, "")}, {r.refs[0].replace("Annexure I, ", "")}
+                              </div>
+                            )}
+                          </td>
+                          <td className="num">{formatINR(r.billedPaise)}</td>
+                          <td className="num payable">{formatINR(r.payablePaise)}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="total">
+                      <td>All {s.lines.length} lines</td>
+                      <td className="num">{formatINR(s.billTotalPaise)}</td>
+                      <td className="num">{formatINR(s.payablePaise)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <figcaption className="sheet-foot">
+                <span>
+                  {otherLines} more lines in the full check.
+                </span>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section className="section" id="check" aria-labelledby="check-title">
+          <div className="container">
+            <div className="section-head">
+              <h2 id="check-title">Check a bill</h2>
+              <p className="muted">
+                Nothing you upload is stored.
+              </p>
+            </div>
+            <Workbench />
+          </div>
+        </section>
+
+        <section className="band-ink" aria-labelledby="rights-title">
+          <div className="container">
+            <h2 id="rights-title">The insurer has three hours.</h2>
+            <div className="rights">
+              {DISCHARGE_RIGHTS.map((r) => (
+                <div className="right" key={r.ref}>
+                  <a className="ref" href={CIRCULAR.url}>{r.ref}</a>
+                  <h3>{r.text}</h3>
+
+                </div>
+              ))}
+            </div>
+            <p className="small" style={{ marginTop: "var(--space-xl)" }}>
+              Source: <a href={CIRCULAR.url}>{CIRCULAR.ref}</a>. If a claim is cut unfairly:{" "}
+              {ESCALATION.map((e, i) => (
+                <span key={e.step}>
+                  {i > 0 && ", then "}
+                  {"url" in e ? <a href={e.url}>{e.step}</a> : e.step}
+                </span>
+              ))}
+              .
+            </p>
+          </div>
+        </section>
+
+        <section className="section" id="how" aria-labelledby="how-title">
+          <div className="container">
+            <div className="section-head">
+              <h2 id="how-title">The model reads. The rules decide.</h2>
+              <p className="muted">A hidden instruction in a bill cannot change the money.</p>
+            </div>
+            <div className="method">
+              <div>
+                <h3>Claude reads the documents</h3>
+                <p>It lists the bill lines and copies each clause it uses, word for word.</p>
+              </div>
+              <div>
+                <h3>Code checks every quote</h3>
+                <p>A quote not found in the policy is flagged.</p>
+              </div>
+              <div>
+                <h3>Code computes the settlement</h3>
+                <p>
+                  {STANDARD_ITEMS.length} standard items, room limits, sub-limits and co-pay, in whole paise.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="footer">
+        <div className="container footer-grid">
+          <div>
+            <p className="wordmark">{BRAND.name}</p>
+            <p className="muted small" style={{ marginTop: "var(--space-sm)" }}>
+              A prediction, not legal advice. The insurer decides.
+            </p>
+          </div>
+          <div>
+            <p className="muted">Sources</p>
+            <ul>
+              <li>
+                <a href={CIRCULAR.url}>{CIRCULAR.ref}</a>, IRDAI, 29 May 2024
+              </li>
+              <li>
+                <a href={LISTS_SOURCE.url}>Filed wording NIAHLIP21275V022021</a>: lists and knee sample
+              </li>
+              <li>Sample bills are invented.</li>
+            </ul>
+          </div>
+        </div>
+      </footer>
+    </>
+  );
+}

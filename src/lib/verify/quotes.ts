@@ -1,0 +1,34 @@
+/**
+ * A policy quote counts as verified only when its words appear, in order, in
+ * the policy text. Spacing, line breaks, case, quote marks and dash styles are
+ * ignored, because PDF text extraction changes them. Nothing else is ignored.
+ */
+
+const cc = (...codes: number[]) => codes.map((c) => String.fromCharCode(c)).join("");
+const SINGLE_QUOTES = new RegExp(`[${cc(0x2018, 0x2019, 0x201a, 0x201b, 0x2032)}]`, "g");
+const DOUBLE_QUOTES = new RegExp(`[${cc(0x201c, 0x201d, 0x201e, 0x201f, 0x2033)}]`, "g");
+const DASHES = new RegExp(`[${cc(0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212)}]`, "g");
+const NBSP = new RegExp(cc(0x00a0), "g");
+
+function canon(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(SINGLE_QUOTES, "'")
+    .replace(DOUBLE_QUOTES, '"')
+    .replace(DASHES, "-")
+    .replace(NBSP, " ")
+    .replace(/[^a-z0-9%.,:;'"()/\- ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface QuoteCheck {
+  ok: boolean;
+  reason?: "empty" | "not_found" | "no_source_text";
+}
+
+export function verifyQuote(sourceText: string | null, quote: string | undefined | null): QuoteCheck {
+  if (!quote || !quote.trim()) return { ok: false, reason: "empty" };
+  if (!sourceText || !sourceText.trim()) return { ok: false, reason: "no_source_text" };
+  return canon(sourceText).includes(canon(quote)) ? { ok: true } : { ok: false, reason: "not_found" };
+}
