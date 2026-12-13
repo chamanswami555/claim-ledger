@@ -2,6 +2,10 @@
  * A policy quote counts as verified only when its words appear, in order, in
  * the policy text. Spacing, line breaks, case, quote marks and dash styles are
  * ignored, because PDF text extraction changes them. Nothing else is ignored.
+ *
+ * If that fails, the check is run once more with every space removed. A PDF
+ * reader can drop the space at a line break ("subject to a / maximum" read as
+ * "amaximum"). Every letter, digit and mark must still match, in order.
  */
 
 const cc = (...codes: number[]) => codes.map((c) => String.fromCharCode(c)).join("");
@@ -30,5 +34,9 @@ export interface QuoteCheck {
 export function verifyQuote(sourceText: string | null, quote: string | undefined | null): QuoteCheck {
   if (!quote || !quote.trim()) return { ok: false, reason: "empty" };
   if (!sourceText || !sourceText.trim()) return { ok: false, reason: "no_source_text" };
-  return canon(sourceText).includes(canon(quote)) ? { ok: true } : { ok: false, reason: "not_found" };
+  const src = canon(sourceText);
+  const q = canon(quote);
+  if (src.includes(q)) return { ok: true };
+  const squash = (s: string) => s.replace(/ /g, "");
+  return squash(src).includes(squash(q)) ? { ok: true } : { ok: false, reason: "not_found" };
 }
