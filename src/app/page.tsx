@@ -13,7 +13,7 @@ import { ledgerRows } from "@/lib/view/ledger";
 
 const HERO_ROWS = ["b1", "b2", "b11", "b13", "b23"];
 
-/** The hero timeline. Keep these equal to --hero-cuts-at and --hero-cut-step in globals.css. */
+/** The hero timeline, on the row animation clock. Keep these equal to --hero-cuts-at and --hero-cut-step in globals.css. */
 const HERO_CUTS_AT_MS = 1100;
 const HERO_CUT_STEP_MS = 260;
 
