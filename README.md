@@ -110,7 +110,7 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | Same bills, two policies | The insurer pays a different amount under each wording (for example ₹1,09,038 under New India and ₹1,10,208 under Oriental for the appendix bill), which is why the check reads the family's own policy |
 | Live site, phone-style photo of the gallbladder bill with the New India wording PDF (13 Dec 2026) | 18 of 18 lines, 17 of 17 quotes, payout equal to the hand labels (₹65,130.78) after the fix below |
 | A bill the team did not make: the filled final-bill specimen from MediKloud, a hospital billing software maker ("made-up patients and sample charges"), page 4 of [their free format PDF](https://www.medikloud.com/hospital-billing-format), with a "SAMPLE" watermark across the lines; as the PDF page and as a phone-style photo, New India wording, sum insured ₹5,00,000 (2 runs, 13 Dec 2026, local) | Both runs: 11 of 11 lines and amounts, the room days, the printed total (₹48,500) and the hospital discount (₹500) read; 19 of 19 and 17 of 17 quotes found. The insurer pays ₹48,000, equal to the engine on the hand labels. The file is not in this repository (no licence is stated); the link is above |
-| Unit tests | 177 pass (`npm test`) |
+| Unit tests | 178 pass (`npm test`) |
 
 The matcher's two first-run misses were then fixed, and a review later added 8 more lines (6 payable lines that broad patterns had cut, and 2 listed items). From that point the set is a regression guard, not a blind test. The labels were written by the team from the Annexure text, not by an outside reviewer. Each rule fix was proven by removing it and watching its test fail.
 
