@@ -1,0 +1,14 @@
+{
+ "appendix": {
+  "billTotal": 121280,
+  "payable": 109037.74
+ },
+ "pneumonia": {
+  "billTotal": 101600,
+  "payable": 83061.52
+ },
+ "gallbladder": {
+  "billTotal": 111050,
+  "payable": 65130.78
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "hospital": "Sample Care Hospital, Jaipur",
+ "total": 101600,
+ "lines": [
+  {
+   "description": "ICU charges",
+   "amount": 18000,
+   "heads": [
+    "icu"
+   ],
+   "days": 2
+  },
+  {
+   "description": "Room rent - Single room",
+   "amount": 18000,
+   "heads": [
+    "room"
+   ],
+   "days": 3
+  },
+  {
+   "description": "Nursing charges",
+   "amount": 3000,
+   "heads": [
+    "nursing"
+   ]
+  },
+  {
+   "description": "Pulmonologist visits",
+   "amount": 6000,
+   "heads": [
+    "doctor_fees"
+   ]
+  },
+  {
+   "description": "Intensivist visits",
+   "amount": 3000,
+   "heads": [
+    "doctor_fees"
+   ]
+  },
+  {
+   "description": "Pharmacy",
+   "amount": 26400,
+   "heads": [
+    "pharmacy"
+   ]
+  },
+  {
+   "description": "Oxygen charges (hours)",
+   "amount": 6000,
+   "heads": [
+    "blood_oxygen"
+   ]
+  },
+  {
+   "description": "Nebulization",
+   "amount": 2000,
+   "heads": [
+    "procedure_charges",
+    "other"
+   ]
+  },
+  {
+   "description": "Chest X-ray",
+   "amount": 900,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "CT chest (plain)",
+   "amount": 6500,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "Blood culture",
+   "amount": 1200,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "CBC",
+   "amount": 1200,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "Arterial blood gas (ABG)",
+   "amount": 3600,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "Pulse oximeter charges",
+   "amount": 1000,
+   "heads": [
+    "other"
+   ]
+  },
+  {
+   "description": "Nebulizer mask kit",
+   "amount": 350,
+   "heads": [
+    "consumables"
+   ]
+  },
+  {
+   "description": "Examination gloves",
+   "amount": 750,
+   "heads": [
+    "consumables"
+   ]
+  },
+  {
+   "description": "Thermometer",
+   "amount": 200,
+   "heads": [
+    "consumables"
+   ]
+  },
+  {
+   "description": "Attendant bed charges",
+   "amount": 1500,
+   "heads": [
+    "other"
+   ]
+  },
+  {
+   "description": "Ambulance (home to hospital)",
+   "amount": 2000,
+   "heads": [
+    "ambulance"
+   ]
+  }
+ ]
+}

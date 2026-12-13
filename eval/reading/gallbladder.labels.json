@@ -1,0 +1,136 @@
+{
+ "hospital": "Sample Lifeline Hospital, Kochi",
+ "total": 111050,
+ "lines": [
+  {
+   "description": "Room rent - Deluxe room (2 days @ 7,000)",
+   "amount": 14000,
+   "heads": [
+    "room"
+   ],
+   "days": 2
+  },
+  {
+   "description": "Nursing charges (2 days)",
+   "amount": 1600,
+   "heads": [
+    "nursing"
+   ]
+  },
+  {
+   "description": "Surgeon fee",
+   "amount": 40000,
+   "heads": [
+    "surgeon_fees"
+   ]
+  },
+  {
+   "description": "Anaesthetist fee",
+   "amount": 10000,
+   "heads": [
+    "anaesthetist_fees"
+   ]
+  },
+  {
+   "description": "Physician visits (2 visits)",
+   "amount": 1600,
+   "heads": [
+    "doctor_fees"
+   ]
+  },
+  {
+   "description": "OT charges",
+   "amount": 20000,
+   "heads": [
+    "ot_charges"
+   ]
+  },
+  {
+   "description": "Harmonic scalpel charges",
+   "amount": 8000,
+   "heads": [
+    "ot_charges",
+    "procedure_charges",
+    "consumables"
+   ]
+  },
+  {
+   "description": "LFT",
+   "amount": 600,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "Ultrasound abdomen",
+   "amount": 1850,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "ECG",
+   "amount": 350,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "X-ray chest PA view",
+   "amount": 400,
+   "heads": [
+    "diagnostics"
+   ]
+  },
+  {
+   "description": "Medicines and injections",
+   "amount": 9800,
+   "heads": [
+    "pharmacy"
+   ]
+  },
+  {
+   "description": "Surgical gloves x 20",
+   "amount": 1000,
+   "heads": [
+    "consumables"
+   ]
+  },
+  {
+   "description": "Face mask x 10",
+   "amount": 200,
+   "heads": [
+    "consumables"
+   ]
+  },
+  {
+   "description": "Hand wash",
+   "amount": 250,
+   "heads": [
+    "consumables",
+    "other"
+   ]
+  },
+  {
+   "description": "Registration charges",
+   "amount": 200,
+   "heads": [
+    "other"
+   ]
+  },
+  {
+   "description": "Documentation charges",
+   "amount": 300,
+   "heads": [
+    "other"
+   ]
+  },
+  {
+   "description": "Food and beverages",
+   "amount": 900,
+   "heads": [
+    "other"
+   ]
+  }
+ ]
+}

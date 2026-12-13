@@ -90,11 +90,11 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | The same bills with a second insurer's wording: Oriental Mediclaim Insurance Policy (Individual), UIN OICHLIP25048V052425 (5 runs) | Every line and head read; 7 of 7 quotes found in each run. The payout equals the hand labels in 3 of 5 runs. In 2 runs of the pneumonia bill the model also paid oxygen at the room rate (₹1,714 more cut). The wording supports both readings: clause 3.1(a) puts "Blood, Oxygen" under the room rate, while clause 5.31 and the list in 5.35 do not name oxygen |
 | Same bills, two policies | The insurer pays a different amount under each wording (for example ₹1,09,038 under New India and ₹1,10,208 under Oriental for the appendix bill), which is why the check reads the family's own policy |
 | Live site, phone-style photo of the gallbladder bill with the New India wording PDF (13 Dec 2026) | 18 of 18 lines, 17 of 17 quotes, payout equal to the hand labels (₹65,130.78) after the fix below |
-| Unit tests | 154 pass (`npm test`) |
+| Unit tests | 157 pass (`npm test`) |
 
 The matcher's two first-run misses were then fixed, and a review later added 8 more lines (6 payable lines that broad patterns had cut, and 2 listed items). From that point the set is a regression guard, not a blind test. The labels were written by the team from the Annexure text, not by an outside reviewer. Each rule fix was proven by removing it and watching its test fail.
 
-The reading test bills are synthetic: they are made to look like Indian hospital bills, with quantity columns, section subtotals and payment rows as traps, but they are not real bills. The reading test found one defect, now fixed: the quote check marked 2 of 17 New India quotes as not found in every run, because the model dropped the space at a PDF line break ("subject to a / maximum" read as "amaximum"). The check now also compares the text with spaces removed; every letter and digit must still match. After the fix: 17 of 17.
+The reading test is in `eval/reading`, with the bills, the labels and the scripts to run it again. The bills are synthetic: they are made to look like Indian hospital bills, with quantity columns, section subtotals and payment rows as traps, but they are not real bills. The reading test found one defect, now fixed: the quote check marked 2 of 17 New India quotes as not found in every run, because the model dropped the space at a PDF line break ("subject to a / maximum" read as "amaximum"). The check now also compares the text with spaces removed; every letter and digit must still match. After the fix: 17 of 17.
 
 The first live run found a second defect, now fixed: the model listed the head "other" among the heads paid at the room rate, so a food line was cut by ₹323.08. "Other" holds lines that fit no named head, so no wording can name it; the engine now never applies the deduction to it.
 
@@ -133,6 +133,7 @@ src/
     pipeline/           the step-by-step agent run, and the questions it asks
     samples/            sample bills and the filed policy wording text
     server/             upload checks (type by magic bytes, size limits), rate limit, signed resume token
+eval/reading/           reading test: 3 synthetic bills (PDF, photo), hand labels, scripts to run and grade it
 ```
 
 ## Privacy and security

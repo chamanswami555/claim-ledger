@@ -1,0 +1,63 @@
+{
+ "policy": {
+  "name": "Oriental Mediclaim Insurance Policy (Individual)",
+  "uin": "OICHLIP25048V052425",
+  "sumInsured": 500000,
+  "roomRent": {
+   "type": "percent_of_si",
+   "percent": 1,
+   "clause": {
+    "ref": "3.1 A i",
+    "quote": "Not exceeding 1 % of the Sum Insured per day"
+   }
+  },
+  "roomIncludesNursing": true,
+  "icu": {
+   "type": "percent_of_si",
+   "percent": 2,
+   "clause": {
+    "ref": "3.1 A ii",
+    "quote": "Not exceeding 2% of the Sum Insured per day."
+   }
+  },
+  "proportionate": {
+   "applies": true,
+   "appliesTo": [
+    "doctor_fees",
+    "surgeon_fees",
+    "anaesthetist_fees",
+    "procedure_charges",
+    "ot_charges"
+   ],
+   "includesIcu": false,
+   "clause": {
+    "ref": "5.31",
+    "quote": "PROPORTIONATE CLAUSE"
+   }
+  },
+  "copayPercent": 0,
+  "deductible": 0,
+  "subLimits": [],
+  "ambulanceLimit": 2000,
+  "ambulancePercentOfSi": 1,
+  "ambulanceClause": {
+   "ref": "3.1 A v",
+   "quote": "Rs.2,000 OR 1% of the sum insured whichever is less"
+  },
+  "usesStandardLists": true
+ },
+ "payouts": {
+  "appendix": {
+   "billTotal": 121280,
+   "payable": 110208.31
+  },
+  "pneumonia": {
+   "billTotal": 101600,
+   "payable": 88657.14
+  },
+  "gallbladder": {
+   "billTotal": 111050,
+   "payable": 69797.44
+  }
+ }
+}
