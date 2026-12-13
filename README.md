@@ -16,7 +16,7 @@ It is built for families in India who wait at the billing desk on the day of dis
   - The room-rent limit, the ICU limit and the proportionate deduction that follows a room above the limit.
   - Sub-limits by procedure, the ambulance limit, the deductible, co-pay and the sum insured.
 - **Asks instead of guessing.** If the bill gives no day count for a room or ICU line, or the wording gives no sum insured, the agent stops and asks one clear question. It asks only when the fact changes the money (a day count matters only under a per-day limit). It then continues without reading the documents again. On the typhoid sample, 4 days gives ₹28,250 from the insurer and 8 days gives ₹42,650, which is why it does not guess.
-- **Checks test prices against CGHS rates.** 28 common tests and the inpatient doctor visit are compared with the CGHS rate list notified on 3 October 2025 (effective 13 October 2025), Tier I city, super speciality column, the highest of the three. A line is shown when it costs more than twice that rate per test or visit. This is information for the family to ask about; it does not change what the insurer pays. Lines that name several tests at once are not compared.
+- **Checks test prices against CGHS rates.** 28 rates (20 lab tests, 6 scans, the ECG and the inpatient doctor visit) are compared with the CGHS rate list notified on 3 October 2025 (effective 13 October 2025), Tier I city, super speciality column, the highest of the three. A line is shown when it costs more than twice that rate per test or visit. This is information for the family to ask about; it does not change what the insurer pays. Lines that name several tests at once are not compared.
 - **Works from other agents.** The same check is an MCP server at `/api/mcp` (Streamable HTTP, stateless) with three tools: `check_sample_claim`, `check_claim` and `continue_claim_check`.
 - **Shows its work.** Every cut has a reason and the clause it comes from. Each policy term the model reads comes with the quoted words of its clause, and a program checks each of those quotes against the policy text and flags any quote that is not there word for word.
 - **Says what the family can do now.**
@@ -144,7 +144,7 @@ src/
 - **The live AI path needs an API key.** The engine, the lists, the quote check and the samples run without one.
 - **Rate limit** is in memory, so it applies per server instance.
 - **Upload size.** Some hosts cap a request body at about 4.5 MB, so a bill and a policy uploaded together must stay under 4.4 MB. The page checks this before upload.
-- **CGHS price check** covers 28 common tests and the inpatient visit. CGHS rates bind CGHS hospitals, not every private hospital, so a flagged price is a question to ask, not an error.
+- **CGHS price check** covers 28 rates: 20 lab tests, 6 scans, the ECG and the inpatient doctor visit. CGHS rates bind CGHS hospitals, not every private hospital, so a flagged price is a question to ask, not an error.
 - **MCP tools** use the same rate limits as the page. `check_claim` takes text, not files.
 - **Head rules** cover common bill wording. A line they do not match keeps the head the model chose.
 
