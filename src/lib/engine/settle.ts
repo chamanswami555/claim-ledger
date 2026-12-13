@@ -253,6 +253,8 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms, opts: SettleO
   if (policy.proportionate.applies && ratio < 1) {
     const heads = new Set(policy.proportionate.appliesTo);
     if (roomPoolsNursing) heads.delete("nursing");
+    // "other" holds lines that fit no named head, so no wording can name it: it never takes the deduction.
+    heads.delete("other");
     const hit = lines.filter((l) => heads.has(l.line.category) && l.payablePaise > 0);
     let before = 0;
     let after = 0;

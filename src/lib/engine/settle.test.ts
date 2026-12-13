@@ -166,3 +166,22 @@ describe("computeSettlement, edge rules", () => {
     expect(s.warnings[0]).toMatch(/no day count/);
   });
 });
+
+describe("computeSettlement, proportionate deduction never reaches the head other", () => {
+  it("leaves an 'other' line whole even when the policy lists 'other' among the heads", () => {
+    const policy: PolicyTerms = { ...olderWording, copayPercent: 0, proportionate: { ...olderWording.proportionate, appliesTo: ["surgeon_fees", "other"] } };
+    const bill: Bill = {
+      lines: [
+        { id: "r", description: "Deluxe room rent", category: "room", amount: 12000, days: 2 },
+        { id: "s", description: "Surgeon fee", category: "surgeon_fees", amount: 20000 },
+        { id: "f", description: "Physiotherapy (2 sessions)", category: "other", amount: 900 },
+      ],
+    };
+    // Room limit 3,000 a day for 2 days = 6,000 of 12,000: ratio 50%. Surgeon 20,000 -> 10,000. Physiotherapy stays 900.
+    const s = computeSettlement(bill, policy);
+    const line = (id: string) => s.lines.find((l) => l.line.id === id)!;
+    expect(line("s").payablePaise).toBe(paise(10000));
+    expect(line("f").payablePaise).toBe(paise(900));
+    expect(s.payablePaise).toBe(paise(6000 + 10000 + 900));
+  });
+});
