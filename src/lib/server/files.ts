@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import type { DocInput } from "../ai/extract";
+import { FILED_WORDING_TEXT } from "../samples/filedWordingText";
 
 /** Below the 4.5 MB request body limit of serverless functions on Vercel. */
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -42,6 +43,15 @@ export async function readDocField(file: FormDataEntryValue | null, text: FormDa
     return { doc: { kind: "text", text }, text };
   }
   throw new InputError(`Add the ${label}: a file or pasted text.`);
+}
+
+/**
+ * The policy wording from the upload form. With no wording at hand, the person can ask for the public
+ * filed wording instead; `publicWording` is then true, so the result can say so.
+ */
+export async function readPolicyField(form: FormData): Promise<{ doc: DocInput; text: string | null; publicWording: boolean }> {
+  if (form.get("policyChoice") === "public") return { doc: { kind: "text", text: FILED_WORDING_TEXT }, text: FILED_WORDING_TEXT, publicWording: true };
+  return { ...(await readDocField(form.get("policyFile"), form.get("policyText"), "policy")), publicWording: false };
 }
 
 /**

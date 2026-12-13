@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { InputError, pdfInWorker, pdfText, sniff } from "./files";
+import { FILED_WORDING_TEXT } from "../samples/filedWordingText";
+import { InputError, pdfInWorker, pdfText, readPolicyField, sniff } from "./files";
 
 const pdf = new Uint8Array(readFileSync(join(__dirname, "fixtures", "three-pages.pdf")));
 
@@ -37,5 +38,28 @@ describe("PDF text layer", () => {
   it("decides the type from the bytes", () => {
     expect(sniff(pdf)).toEqual({ kind: "pdf" });
     expect(sniff(new Uint8Array([1, 2, 3]))).toBeNull();
+  });
+});
+
+describe("policy wording from the form", () => {
+  it("uses the public filed wording when the person has only the bill", async () => {
+    const form = new FormData();
+    form.set("policyChoice", "public");
+    const p = await readPolicyField(form);
+    expect(p.publicWording).toBe(true);
+    expect(p.text).toBe(FILED_WORDING_TEXT);
+    expect(p.doc).toEqual({ kind: "text", text: FILED_WORDING_TEXT });
+  });
+
+  it("still asks for a wording when the person did not choose the public one", async () => {
+    await expect(readPolicyField(new FormData())).rejects.toThrow(/Add the policy/);
+  });
+
+  it("reads pasted wording as before", async () => {
+    const form = new FormData();
+    form.set("policyText", "2.1 Room rent up to 1% of sum insured per day.");
+    const p = await readPolicyField(form);
+    expect(p.publicWording).toBe(false);
+    expect(p.text).toMatch(/^2\.1 Room rent/);
   });
 });

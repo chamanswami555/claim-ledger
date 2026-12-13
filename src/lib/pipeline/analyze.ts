@@ -72,9 +72,13 @@ export interface AnalysisResult {
   extractionCheck?: { linesExpected: number; linesMatched: number; amountsMatched: number };
 }
 
+/** Shown when the person has no wording and the check uses the public filed wording instead. */
+export const PUBLIC_WORDING_LABEL = "Public filed wording UIN NIAHLIP21275V022021, used because no wording was added. Your own policy can differ.";
+const PUBLIC_WORDING_NOTE = "No wording was added, so this check uses a public filed wording (New India family floater). Your own policy can differ. ";
+
 export type AnalysisInput =
   | { mode: "sample"; sampleId: string; live: boolean }
-  | { mode: "upload"; bill: DocInput; policy: DocInput; policyText: string | null; sumInsured: number | null }
+  | { mode: "upload"; bill: DocInput; policy: DocInput; policyText: string | null; sumInsured: number | null; publicWording?: boolean }
   | { mode: "resume"; paused: PausedCheck; notes: string[] };
 
 /** Everything the agent read, kept so it can continue after an answer without reading again. */
@@ -245,7 +249,7 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
     }
     aiUsed = true;
     policyText = input.policyText;
-    policyLabel = "Uploaded policy wording";
+    policyLabel = input.publicWording ? PUBLIC_WORDING_LABEL : "Uploaded policy wording";
     emit({ type: "step", id: "bill", status: "running", title: "Reading the hospital bill" });
     emit({ type: "step", id: "policy", status: "running", title: "Reading the policy wording" });
     const [b, p] = await Promise.allSettled([extractBill(input.bill, signal), extractPolicy(input.policy, signal)]);
@@ -288,9 +292,9 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
     emit({
       type: "step",
       id: "policy",
-      status: p.value.model === MODEL ? "done" : "warn",
+      status: p.value.model === MODEL && !input.publicWording ? "done" : "warn",
       title: "Read the policy wording",
-      detail: `${summarizeTerms(policy)} ${modelNote(p.value.model)}`,
+      detail: `${input.publicWording ? PUBLIC_WORDING_NOTE : ""}${summarizeTerms(policy)} ${modelNote(p.value.model)}`,
     });
   }
 

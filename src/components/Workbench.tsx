@@ -40,6 +40,7 @@ export function Workbench() {
   const [tab, setTab] = useState<"samples" | "upload">("samples");
   const [caseId, setCaseId] = useState<CaseId>("knee");
   const [live, setLive] = useState(false);
+  const [noWording, setNoWording] = useState(false);
   const [steps, setSteps] = useState<StepView[]>([]);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -218,26 +219,38 @@ export function Workbench() {
             <form role="tabpanel" id="panel-upload" aria-labelledby="tab-upload" ref={formRef} className="bench-input" onSubmit={onSubmitUpload}>
               <div className="field">
                 <label className="field-label" htmlFor="billFile">
-                  Itemised hospital bill
+                  1. Itemised hospital bill
                 </label>
                 <input className="file" id="billFile" name="billFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" />
                 <span className="field-hint">PDF or photo, up to 4 MB. Or paste the text below.</span>
                 <textarea className="textarea" name="billText" aria-label="Bill text" placeholder="Paste the bill lines here if you have no file." />
               </div>
               <div className="field">
-                <label className="field-label" htmlFor="policyFile">
-                  Policy wording
+                <label className="field-label" htmlFor={noWording ? undefined : "policyFile"}>
+                  2. Policy wording
                 </label>
-                <input className="file" id="policyFile" name="policyFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" />
-                <span className="field-hint">The full wording PDF, not the schedule. A PDF with text lets us check every quote.</span>
-                <textarea className="textarea" name="policyText" aria-label="Policy text" placeholder="Or paste the wording text." />
+                {!noWording && (
+                  <>
+                    <input className="file" id="policyFile" name="policyFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" />
+                    <span className="field-hint">The full wording PDF, not the schedule. A PDF with text lets us check every quote.</span>
+                    <textarea className="textarea" name="policyText" aria-label="Policy text" placeholder="Or paste the wording text." />
+                  </>
+                )}
+                <label className="toggle">
+                  <input type="checkbox" name="policyChoice" value="public" checked={noWording} onChange={(e) => setNoWording(e.target.checked)} />
+                  <span>
+                    I only have the bill
+                    <br />
+                    <span className="muted small">Check it against a public filed wording for now. Your own policy can differ.</span>
+                  </span>
+                </label>
               </div>
               <div className="field">
                 <label className="field-label" htmlFor="sumInsured">
-                  Sum insured still available, in rupees
+                  3. Sum insured still available, in rupees
                 </label>
                 <input className="input" id="sumInsured" name="sumInsured" inputMode="numeric" autoComplete="off" placeholder="For example 500000" />
-                <span className="field-hint">Leave empty if the wording states it.</span>
+                <span className="field-hint">{noWording ? "From your policy card or schedule. Leave empty and the agent asks." : "Leave empty if the wording states it."}</span>
               </div>
               <div>
                 <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>

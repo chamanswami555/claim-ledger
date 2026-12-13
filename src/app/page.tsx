@@ -1,3 +1,4 @@
+import { PixelWord } from "@/components/PixelWord";
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
@@ -85,17 +86,7 @@ export default function Home() {
                 <span className="chip-sq" aria-hidden="true" />
                 <span className="chip-text">A health claim check, before discharge</span>
               </p>
-              <div className="pixel-word" aria-hidden="true">
-                <span>Claim</span>
-                <span className="px-slash">
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span>Ledger</span>
-              </div>
+              <PixelWord left="CLAIM" right="LEDGER" />
               <div className="hero-by">
                 <span>
                   <span className="label">reads</span>the hospital bill and your policy wording
@@ -108,7 +99,7 @@ export default function Home() {
             <div className="hero-grid">
             <div className="hero-copy">
               <h1 id="hero-title">See what insurance won&rsquo;t pay, before discharge.</h1>
-              <p className="lead">Add the bill and the policy. Every cut shows its clause.</p>
+              <p className="lead">Add the bill, and the policy if you have it. Every cut shows its clause.</p>
               <div className="hero-actions">
                 <a className="btn btn--primary" href="?case=knee#check">
                   Try the sample bill
@@ -365,7 +356,7 @@ export default function Home() {
               <li>
                 <a href={CGHS_SOURCE.url}>CGHS rates</a>, Office Memorandum of 3 October 2025, effective {CGHS_SOURCE.effective}: price check
               </li>
-              <li>Sample bills are invented.</li>
+              <li>Sample bills are invented, except two: a real chemotherapy bill with names removed, and a billing software maker&rsquo;s specimen.</li>
             </ul>
           </div>
         </div>

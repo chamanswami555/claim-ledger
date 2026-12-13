@@ -2,7 +2,7 @@ import { z } from "zod";
 import { runAnalysis, type AgentEvent, type AnalysisInput, type PausedCheck } from "@/lib/pipeline/analyze";
 import { applyAnswers } from "@/lib/pipeline/questions";
 import { openState } from "@/lib/server/resume";
-import { InputError, MAX_FILE_BYTES, readDocField } from "@/lib/server/files";
+import { InputError, MAX_FILE_BYTES, readDocField, readPolicyField } from "@/lib/server/files";
 import { aiConfigured } from "@/lib/ai/client";
 import { clientKey, freeRunAllowed, paidRunAllowed } from "@/lib/server/rateLimit";
 
@@ -61,11 +61,11 @@ export async function POST(request: Request): Promise<Response> {
       if (!paidRunAllowed(ip)) return json(429, "Too many runs from this network. Wait a few minutes.");
       const form = await request.formData();
       const bill = await readDocField(form.get("billFile"), form.get("billText"), "bill");
-      const policy = await readDocField(form.get("policyFile"), form.get("policyText"), "policy");
+      const policy = await readPolicyField(form);
       const siRaw = form.get("sumInsured");
       const si = typeof siRaw === "string" && siRaw.trim() ? Number(siRaw.replace(/[, ]/g, "")) : null;
       if (si !== null && (!Number.isFinite(si) || si <= 0 || si > 100_000_000)) return json(400, "Enter the sum insured as a number in rupees.");
-      input = { mode: "upload", bill: bill.doc, policy: policy.doc, policyText: policy.text, sumInsured: si };
+      input = { mode: "upload", bill: bill.doc, policy: policy.doc, policyText: policy.text, sumInsured: si, publicWording: policy.publicWording };
     } else {
       return json(415, "Send JSON or a form.");
     }

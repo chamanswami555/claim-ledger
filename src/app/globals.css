@@ -78,17 +78,22 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
 /* Hero. */
 .hero-band { border-top: 0; }
 .hero-top { display: grid; justify-items: center; gap: var(--space-lg); padding-block: var(--space-xl) var(--space-lg); }
-.pixel-word {
-  display: flex; align-items: center; justify-content: space-between; width: 100%; gap: var(--space-md);
-  font: 400 clamp(3.5rem, 8.2vw, 7.75rem)/0.9 var(--font-px); color: var(--color-ink); letter-spacing: -0.02em; text-transform: uppercase;
-}
-.px-slash { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr); width: 0.62em; height: 0.82em; flex: none; }
+/* The wordmark is drawn as cells. A cell under the pointer takes its column's colour at once, then fades back,
+   so a sweep across the word leaves a trail that runs green to blue from the first letter to the last. */
+.pixel-word { container-type: inline-size; width: 100%; }
+.pixel-word > * { --cell: calc(100cqi / 76); }
+.pixel-word { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.pw-word { display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-template-rows: repeat(7, var(--cell)); flex: none; }
+.pw-word i { display: block; background-color: var(--color-ink); transition: background-color 2000ms cubic-bezier(0.2, 0.6, 0.3, 1); }
+.pw-word i:hover, .pw-word i.lit { background-color: var(--h); transition-duration: 0s; }
+.px-slash { display: grid; grid-template-columns: repeat(5, var(--cell)); grid-template-rows: repeat(7, var(--cell)); flex: none; }
 .px-slash i { display: block; }
-.px-slash i:nth-child(1) { grid-area: 4 / 1 / 6 / 2; background: var(--color-px-green); }
-.px-slash i:nth-child(2) { grid-area: 4 / 2 / 5 / 3; background: var(--color-px-yellow); }
-.px-slash i:nth-child(3) { grid-area: 3 / 3 / 4 / 4; background: var(--color-px-red); }
-.px-slash i:nth-child(4) { grid-area: 2 / 4 / 3 / 5; background: var(--color-px-purple); }
+.px-slash i:nth-child(1) { grid-area: 6 / 1 / 8 / 2; background: var(--color-px-green); }
+.px-slash i:nth-child(2) { grid-area: 5 / 2 / 6 / 3; background: var(--color-px-yellow); }
+.px-slash i:nth-child(3) { grid-area: 4 / 3 / 5 / 4; background: var(--color-px-red); }
+.px-slash i:nth-child(4) { grid-area: 3 / 4 / 4 / 5; background: var(--color-px-purple); }
 .px-slash i:nth-child(5) { grid-area: 1 / 5 / 3 / 6; background: var(--color-px-blue); }
+@media (prefers-reduced-motion: reduce) { .pw-word i { transition: none; } }
 .hero-by { display: flex; justify-content: space-between; width: 100%; gap: var(--space-md); flex-wrap: wrap; font-size: var(--text-sm); color: var(--color-ink-2); }
 .hero-by .label { font: 500 var(--text-sm)/1.2 var(--font-outlier); color: var(--color-muted); margin-right: var(--space-xs); }
 
@@ -334,7 +339,6 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
 @media (max-width: 40rem) {
   :root { --frame-pad: 16px; }
   .tab { padding-inline: var(--space-md); }
-  .pixel-word { font-size: clamp(2.25rem, 11vw, 3.5rem); }
   .sheet { padding: var(--space-md) var(--frame-pad); }
   .sheet-head { flex-wrap: wrap; }
   .px-noise { width: 30%; }
