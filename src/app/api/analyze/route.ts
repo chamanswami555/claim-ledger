@@ -14,7 +14,7 @@ export const maxDuration = 120;
  */
 const DEADLINE_MS = process.env.VERCEL ? 110_000 : 300_000;
 
-const SampleBody = z.object({ sampleId: z.enum(["knee", "dengue", "cataract", "typhoid", "pneumonia"]), live: z.boolean().default(false) });
+const SampleBody = z.object({ sampleId: z.enum(["knee", "dengue", "cataract", "typhoid", "pneumonia", "specimen", "chemo"]), live: z.boolean().default(false) });
 /** An answer to the agent's question: the signed state it sent, and one number per question. */
 const ResumeBody = z.object({
   resume: z.string().min(10).max(1_500_000),

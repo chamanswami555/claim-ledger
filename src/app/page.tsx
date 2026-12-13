@@ -326,7 +326,7 @@ export default function Home() {
               <ul className="mcp-tools">
                 <li>
                   <code>check_sample_claim</code>
-                  <span>Five sample bills. Free and instant.</span>
+                  <span>Seven sample bills. Free and instant.</span>
                 </li>
                 <li>
                   <code>check_claim</code>

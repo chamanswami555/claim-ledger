@@ -190,7 +190,7 @@ const L3: Row[] = [
 ];
 
 const L4: Row[] = [
-  [1, "ADMISSION/REGISTRATION CHARGES", [/\b(admission|registration) (charges?|fees?)\b/, /\badmission (and|&|\/) registration\b/]],
+  [1, "ADMISSION/REGISTRATION CHARGES", [/\b(admission|registration) (charges?|fees?)\b/, /\badmission (and|&|\/) registration\b/, /^(admission|registration)$/]],
   [2, "HOSPITALISATION FOR EVALUATION/ DIAGNOSTIC PURPOSE", [/\bhospitali[sz]ation for (evaluation|diagnostic)/]],
   [3, "URINE CONTAINER", [/\burine (container|collection container)\b/]],
   [4, "BLOOD RESERVATION CHARGES AND ANTE NATAL BOOKING CHARGES", [/\bblood reservation\b/, /\bante ?natal booking\b/]],

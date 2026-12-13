@@ -9,7 +9,7 @@ import { FILED_WORDING_TEXT } from "./filedWordingText";
  */
 
 export interface SampleCase {
-  id: "knee" | "dengue" | "cataract" | "typhoid" | "pneumonia";
+  id: "knee" | "dengue" | "cataract" | "typhoid" | "pneumonia" | "specimen" | "chemo";
   title: string;
   story: string;
   billText: string;
@@ -317,6 +317,89 @@ const pneumoniaBill: Bill = {
   ],
 };
 
+/**
+ * The filled final-bill specimen published by MediKloud, a hospital billing software maker, page 4 of the free format PDF at
+ * https://www.medikloud.com/hospital-billing-format ("made-up patients and sample charges, not real rates").
+ * Lines and amounts as printed; the patient name is left out. The team did not make this bill.
+ */
+const specimenBill: Bill = {
+  hospital: "City Hospital (MediKloud specimen bill)",
+  discount: 500,
+  printedTotal: 48500,
+  lines: [
+    { id: "b1", description: "Ward bed", category: "room", amount: 3600, days: 3 },
+    { id: "b2", description: "Nursing", category: "nursing", amount: 1200 },
+    { id: "b3", description: "Doctor, ward visits", category: "doctor_fees", amount: 1500 },
+    { id: "b4", description: "Surgeon's fee, appendix surgery", category: "surgeon_fees", amount: 18000 },
+    { id: "b5", description: "Anaesthetist's fee", category: "anaesthetist_fees", amount: 5000 },
+    { id: "b6", description: "Operation theatre", category: "ot_charges", amount: 6000 },
+    { id: "b7", description: "OT medicines and consumables (list attached)", category: "pharmacy", amount: 4200 },
+    { id: "b8", description: "Blood tests before surgery (list attached)", category: "diagnostics", amount: 1350 },
+    { id: "b9", description: "Ultrasound, abdomen", category: "diagnostics", amount: 1500 },
+    { id: "b10", description: "Medicines sent to the ward (list attached)", category: "pharmacy", amount: 5850 },
+    { id: "b11", description: "Admission and registration", category: "other", amount: 300 },
+  ],
+};
+
+const specimenBillText =
+  billText(specimenBill.hospital!, "Specimen published by MediKloud: made-up patient and sample charges | Appendix surgery | General ward, 3 days", specimenBill).replace(
+    /GRAND TOTAL[^\n]*\n$/,
+    "Total of all charges ........ Rs. 48,500\nLess discount (approved by the administrator) ........ Rs. 500\nBill amount ........ Rs. 48,000\n",
+  );
+
+/**
+ * A real day-care chemotherapy bill that a family posted publicly. Only the lines and amounts are kept:
+ * the patient's name, numbers, address, dates, doctors and the hospital are removed, and brand names and batch codes are
+ * dropped, so the bill cannot be traced back. The source is not linked for the same reason.
+ */
+const chemoBill: Bill = {
+  hospital: "A hospital in India (name removed)",
+  discount: 17210.18,
+  printedTotal: 234325.98,
+  lines: [
+    { id: "b1", description: "Admission", category: "other", amount: 1200 },
+    { id: "b2", description: "Bed charges - day care", category: "room", amount: 1500, days: 1 },
+    { id: "b3", description: "Cross consultation - IP", category: "doctor_fees", amount: 1100 },
+    { id: "b4", description: "Chemotherapy executive - type B", category: "procedure_charges", amount: 17000 },
+    { id: "b5", description: "Pembrolizumab injection 100 mg/4 ml", category: "pharmacy", amount: 197250 },
+    { id: "b6", description: "Carboplatin injection 450 mg/45 ml", category: "pharmacy", amount: 2976.62 },
+    { id: "b7", description: "Dexamethasone injection 4 mg/ml (2 ml)", category: "pharmacy", amount: 11.4 },
+    { id: "b8", description: "Sodium chloride injection 10 ml x 5", category: "pharmacy", amount: 53.5 },
+    { id: "b9", description: "Sodium chloride 0.9% infusion 500 ml", category: "pharmacy", amount: 45.8 },
+    { id: "b10", description: "Palonosetron injection 0.25 mg/5 ml", category: "pharmacy", amount: 147 },
+    { id: "b11", description: "Pemetrexed injection 500 mg", category: "pharmacy", amount: 5635.7 },
+    { id: "b12", description: "Sodium chloride 0.9% infusion 100 ml x 2", category: "pharmacy", amount: 48.8 },
+    { id: "b13", description: "Dextrose 5% infusion 500 ml", category: "pharmacy", amount: 92.14 },
+    { id: "b14", description: "Pegfilgrastim injection 6 mg/0.6 ml", category: "pharmacy", amount: 3311 },
+    { id: "b15", description: "Vitamin combination injection 2 ml", category: "pharmacy", amount: 18 },
+    { id: "b16", description: "Zoledronic acid injection 4 mg/5 ml", category: "pharmacy", amount: 2511 },
+    { id: "b17", description: "Needle free valve", category: "consumables", amount: 255 },
+    { id: "b18", description: "Syringe without needle 50 ml x 2", category: "consumables", amount: 330 },
+    { id: "b19", description: "Sterile hand care gloves x 6", category: "consumables", amount: 100.32 },
+    { id: "b20", description: "Syringe with needle 10 ml x 6", category: "consumables", amount: 180 },
+    { id: "b21", description: "IV cannula 22G", category: "consumables", amount: 185 },
+    { id: "b22", description: "IV set, vented", category: "consumables", amount: 224 },
+    { id: "b23", description: "Needle 18G x 5", category: "consumables", amount: 27.5 },
+    { id: "b24", description: "Transparent adhesive dressing 7 cm x 9 cm", category: "consumables", amount: 123.2 },
+  ],
+};
+
+const chemoBillText = billText(chemoBill.hospital!, "Real bill, names and numbers removed | Day-care chemotherapy", chemoBill).replace(
+  /GRAND TOTAL[^\n]*\n$/,
+  "Total hospital charges ........ Rs. 2,34,325.98\nLess discount ........ Rs. 17,210.18\nNet amount ........ Rs. 2,17,115.80\n",
+);
+
+const IMMUNOTHERAPY_LIMIT = {
+  label: "immunotherapy, monoclonal antibody",
+  categories: [],
+  keywords: ["monoclonal antibody", "immunotherapy"],
+  max: 100000,
+  clause: {
+    ref: "Clause 2.13.5",
+    quote: "Immunotherapy- Monoclonal Antibody to be given as injection. Upto 25% of Sum Insured subject to a Maximum of Rs 1 Lakh.",
+  },
+};
+
 export const SAMPLE_CASES: readonly SampleCase[] = [
   {
     id: "knee",
@@ -367,6 +450,26 @@ export const SAMPLE_CASES: readonly SampleCase[] = [
     policy: conflictPolicy,
     policyText: CONFLICT_WORDING,
     policyLabel: "Demo wording written for this app, with two clauses that disagree",
+  },
+  {
+    id: "specimen",
+    title: "Appendix surgery, a bill we did not make",
+    story: "A software maker's published specimen bill (made-up patient), with a hospital discount, on the real New India wording.",
+    bill: specimenBill,
+    billText: specimenBillText,
+    policy: { ...kneePolicy, sumInsured: 500000 },
+    policyText: FILED_WORDING_TEXT,
+    policyLabel: "Public filed wording UIN NIAHLIP21275V022021 (irdai.gov.in), sum insured Rs. 5,00,000. Bill: MediKloud specimen, medikloud.com/hospital-billing-format",
+  },
+  {
+    id: "chemo",
+    title: "Chemotherapy day care, a real bill",
+    story: "A real bill a family posted publicly, with names and numbers removed. The wording caps one cancer drug the bill names only by its drug name.",
+    bill: chemoBill,
+    billText: chemoBillText,
+    policy: { ...kneePolicy, sumInsured: 500000, subLimits: [...kneePolicy.subLimits, IMMUNOTHERAPY_LIMIT] },
+    policyText: FILED_WORDING_TEXT,
+    policyLabel: "Public filed wording UIN NIAHLIP21275V022021 (irdai.gov.in), sum insured Rs. 5,00,000",
   },
 ];
 

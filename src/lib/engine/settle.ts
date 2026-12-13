@@ -287,6 +287,9 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms, opts: SettleO
     // A limit for a named disease or procedure is found by its words, as whole words. Expense heads
     // decide only when the limit names no words (for example a limit on all ambulance charges).
     const words = sub.keywords.map((k) => new RegExp(`(^|[^a-z0-9])${k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`));
+    // A bill names the drug, not the class. Monoclonal antibodies carry the WHO INN stem "-mab" (pembrolizumab,
+    // trastuzumab), so a limit on monoclonal antibodies also counts a line that names such a drug.
+    if (/monoclonal/i.test(`${sub.label} ${sub.keywords.join(" ")}`)) words.push(/(^|[^a-z])[a-z]{3,}mab($|[^a-z])/);
     const cats = new Set(sub.categories);
     const matching = lines.filter((l) =>
       words.length > 0 ? words.some((w) => w.test(l.line.description.toLowerCase())) : cats.has(l.line.category),

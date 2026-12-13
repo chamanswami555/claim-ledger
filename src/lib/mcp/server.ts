@@ -116,8 +116,8 @@ export function buildMcpServer(ctx: McpContext): McpServer {
     {
       title: "Check a sample hospital bill",
       description:
-        "Check one of five sample Indian hospital bills against its health policy wording. Free and instant: uses hand-labelled data, no AI reading. Returns what the insurer will likely pay, each deduction with its policy clause, and letters to the hospital and to the insurer. The typhoid sample has no room day count, so it returns needs_answers first. The pneumonia sample has two clauses that disagree, so it returns both payouts.",
-      inputSchema: { sample_id: z.enum(["knee", "dengue", "cataract", "typhoid", "pneumonia"]).describe("Which sample bill to check.") },
+        "Check one of seven sample Indian hospital bills against its health policy wording. Free and instant: uses hand-labelled data, no AI reading. Returns what the insurer will likely pay, each deduction with its policy clause, and letters to the hospital and to the insurer. The typhoid sample has no room day count, so it returns needs_answers first. The pneumonia sample has two clauses that disagree, so it returns both payouts. The chemo sample is a real bill with names removed; the specimen sample is a published sample bill with a hospital discount.",
+      inputSchema: { sample_id: z.enum(["knee", "dengue", "cataract", "typhoid", "pneumonia", "specimen", "chemo"]).describe("Which sample bill to check.") },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ sample_id }) => {

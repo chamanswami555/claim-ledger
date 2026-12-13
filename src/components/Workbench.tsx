@@ -14,6 +14,8 @@ const CASES = [
   { id: "cataract", title: "Cataract surgery, day care", story: "A per-eye sub-limit decides the payout." },
   { id: "typhoid", title: "Typhoid, days not on the bill", story: "The agent asks for the day count before it computes." },
   { id: "pneumonia", title: "Pneumonia, two clauses disagree", story: "Two clauses say different things. See both payouts." },
+  { id: "chemo", title: "Chemotherapy, a real bill", story: "Names removed. A cancer drug capped at Rs. 1 lakh." },
+  { id: "specimen", title: "Appendix surgery, outside bill", story: "A software maker's sample bill, with a discount." },
 ] as const;
 type CaseId = (typeof CASES)[number]["id"];
 
