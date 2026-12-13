@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentEvent, AnalysisResult, StepId, StepStatus } from "@/lib/pipeline/analyze";
+import type { Question } from "@/lib/pipeline/questions";
 import { Result } from "./Result";
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -11,10 +12,11 @@ const CASES = [
   { id: "knee", title: "Knee replacement, deluxe room", story: "Rs. 7,500 room, Rs. 3,000 limit. Real filed wording." },
   { id: "dengue", title: "Dengue, 4 days", story: "Many small lines that should not be billed." },
   { id: "cataract", title: "Cataract surgery, day care", story: "A per-eye sub-limit decides the payout." },
+  { id: "typhoid", title: "Typhoid, days not on the bill", story: "The agent asks for the day count before it computes." },
 ] as const;
 type CaseId = (typeof CASES)[number]["id"];
 
-const STEP_ORDER: StepId[] = ["bill", "policy", "quotes", "lists", "money", "whatif", "summary"];
+const STEP_ORDER: StepId[] = ["bill", "policy", "ask", "quotes", "lists", "money", "whatif", "summary"];
 const STATE_LABEL: Record<StepStatus, string> = { running: "Working", done: "Done", skipped: "Loaded", warn: "Check", error: "Failed" };
 
 interface StepView {
@@ -24,7 +26,12 @@ interface StepView {
   detail?: string;
 }
 
-type Phase = { kind: "idle" } | { kind: "running" } | { kind: "error"; message: string } | { kind: "done" };
+type Phase =
+  | { kind: "idle" }
+  | { kind: "running" }
+  | { kind: "error"; message: string }
+  | { kind: "asking"; questions: Question[]; token: string }
+  | { kind: "done" };
 
 export function Workbench() {
   const [tab, setTab] = useState<"samples" | "upload">("samples");
@@ -37,11 +44,11 @@ export function Workbench() {
   const resultRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const run = useCallback(async (body: { kind: "json"; payload: unknown } | { kind: "form"; form: FormData }) => {
+  const run = useCallback(async (body: { kind: "json"; payload: unknown } | { kind: "form"; form: FormData }, keepSteps = false) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    setSteps([]);
+    if (!keepSteps) setSteps([]);
     setResult(null);
     setPhase({ kind: "running" });
     try {
@@ -77,6 +84,9 @@ export function Workbench() {
               next.push({ id: e.id, status: e.status, title: e.title, detail: e.detail });
               return next.sort((a, b) => STEP_ORDER.indexOf(a.id) - STEP_ORDER.indexOf(b.id));
             });
+          } else if (e.type === "question") {
+            finished = true;
+            setPhase({ kind: "asking", questions: e.questions, token: e.token });
           } else if (e.type === "result") {
             finished = true;
             setResult(e.result);
@@ -146,6 +156,15 @@ export function Workbench() {
       return;
     }
     void run({ kind: "form", form });
+  }
+
+  function onSubmitAnswers(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (phase.kind !== "asking") return;
+    const form = new FormData(e.currentTarget);
+    const answers: Record<string, number> = {};
+    for (const q of phase.questions) answers[q.id] = Number(String(form.get(q.id) ?? "").replace(/[, ]/g, ""));
+    void run({ kind: "json", payload: { resume: phase.token, answers } }, true);
   }
 
   const busy = phase.kind === "running";
@@ -239,7 +258,7 @@ export function Workbench() {
             <ol className="trace">
               {steps.map((s) => (
                 <li className="step" key={s.id} data-status={s.status}>
-                  <span className="step-state">{STATE_LABEL[s.status]}</span>
+                  <span className="step-state">{s.id === "ask" && s.status === "warn" ? "Asking" : STATE_LABEL[s.status]}</span>
                   <span>
                     <span className="step-title">{s.title}</span>
                     {s.detail && <span className="step-detail"> {s.detail}</span>}
@@ -253,6 +272,34 @@ export function Workbench() {
                 </li>
               )}
             </ol>
+          )}
+          {phase.kind === "asking" && (
+            <form className="ask-card" onSubmit={onSubmitAnswers} aria-labelledby="ask-title">
+              <h4 id="ask-title">The agent needs {phase.questions.length === 1 ? "one answer" : `${phase.questions.length} answers`} from you</h4>
+              <p className="muted small">It will not guess a fact that changes the money. Your answer goes into the check; the documents are not read again.</p>
+              {phase.questions.map((q) => (
+                <div className="field" key={q.id}>
+                  <label className="field-label" htmlFor={`q-${q.id}`}>
+                    {q.label}
+                  </label>
+                  <input
+                    className="input"
+                    id={`q-${q.id}`}
+                    name={q.id}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    required
+                    pattern={q.kind === "days" ? "[0-9]{1,3}" : "[0-9, ]{1,13}"}
+                    placeholder={q.kind === "days" ? "For example 4" : "For example 500000"}
+                  />
+                </div>
+              ))}
+              <div>
+                <button type="submit" className="btn btn--primary">
+                  Continue the check
+                </button>
+              </div>
+            </form>
           )}
           {phase.kind === "error" && (
             <div className="error-box" role="alert">

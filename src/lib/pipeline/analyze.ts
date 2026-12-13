@@ -9,13 +9,17 @@ import { getSample } from "../samples/cases";
 import { checkSummaryFigures } from "../verify/summary";
 import { verifyQuote } from "../verify/quotes";
 import { applyHeadRules, type HeadChange } from "../rules/heads";
+import { sealState } from "../server/resume";
+import { missingFacts, type DraftPolicy, type Question } from "./questions";
 
-export type StepId = "bill" | "policy" | "quotes" | "lists" | "money" | "whatif" | "summary";
+export type StepId = "bill" | "policy" | "ask" | "quotes" | "lists" | "money" | "whatif" | "summary";
 export type StepStatus = "running" | "done" | "skipped" | "warn" | "error";
 
 export type AgentEvent =
   | { type: "step"; id: StepId; status: StepStatus; title: string; detail?: string }
   | { type: "result"; result: AnalysisResult }
+  /** The agent stopped to ask for facts the documents do not give. The token carries the signed state. */
+  | { type: "question"; questions: Question[]; token: string }
   | { type: "error"; message: string };
 
 export interface ClauseCheck {
@@ -44,13 +48,31 @@ export interface AnalysisResult {
   headChanges: HeadChange[];
   /** Models that answered, when the AI read the documents. */
   models: string[];
+  /** Facts the family gave when the agent asked, one line each. */
+  answers: string[];
   /** Extraction compared with the hand-labelled sample data, when a sample ran live. */
   extractionCheck?: { linesExpected: number; linesMatched: number; amountsMatched: number };
 }
 
 export type AnalysisInput =
   | { mode: "sample"; sampleId: string; live: boolean }
-  | { mode: "upload"; bill: DocInput; policy: DocInput; policyText: string | null; sumInsured: number | null };
+  | { mode: "upload"; bill: DocInput; policy: DocInput; policyText: string | null; sumInsured: number | null }
+  | { mode: "resume"; paused: PausedCheck; notes: string[] };
+
+/** Everything the agent read, kept so it can continue after an answer without reading again. */
+export interface PausedCheck {
+  mode: "sample" | "upload";
+  sampleId?: string;
+  aiUsed: boolean;
+  bill: Bill;
+  policy: DraftPolicy;
+  policyText: string | null;
+  policyLabel: string;
+  headChanges: HeadChange[];
+  models: string[];
+  extractionCheck?: AnalysisResult["extractionCheck"];
+  questions: Question[];
+}
 
 type Emit = (e: AgentEvent) => void;
 
@@ -121,8 +143,19 @@ function compareExtraction(expected: Bill, got: Bill) {
  */
 export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: AbortSignal): Promise<void> {
   const ai = aiConfigured();
+  if (input.mode === "resume") {
+    const q = input.paused.questions;
+    emit({
+      type: "step",
+      id: "ask",
+      status: "done",
+      title: `Asked you ${q.length === 1 ? "one question" : `${q.length} questions`}, then continued`,
+      detail: `${input.notes.join(" ")} The documents were not read again.`,
+    });
+    return computeAndReport(input.paused, input.notes, emit, signal);
+  }
   let bill: Bill;
-  let policy: PolicyTerms;
+  let policy: DraftPolicy;
   let policyText: string | null;
   let policyLabel: string;
   let aiUsed = false;
@@ -225,13 +258,7 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
       emit({ type: "error", message: describeApiError(p.reason, signal) });
       return;
     }
-    const si = input.sumInsured ?? p.value.terms.sumInsured;
-    if (!si) {
-      emit({ type: "step", id: "policy", status: "error", title: "Reading the policy wording", detail: "The sum insured is not in the document." });
-      emit({ type: "error", message: "Enter the sum insured still available, then run again." });
-      return;
-    }
-    policy = { ...p.value.terms, sumInsured: si };
+    policy = { ...p.value.terms, sumInsured: input.sumInsured ?? p.value.terms.sumInsured ?? null };
     models.add(p.value.model);
     emit({
       type: "step",
@@ -242,15 +269,47 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
     });
   }
 
+  const paused: PausedCheck = {
+    mode: input.mode,
+    sampleId: input.mode === "sample" ? input.sampleId : undefined,
+    aiUsed,
+    bill,
+    policy,
+    policyText,
+    policyLabel,
+    headChanges,
+    models: [...models],
+    extractionCheck,
+    questions: missingFacts(bill, policy),
+  };
+  if (paused.questions.length) {
+    // Ask, do not guess: a wrong day count or sum insured changes the money.
+    emit({
+      type: "step",
+      id: "ask",
+      status: "warn",
+      title: "Stopped to ask you",
+      detail: paused.questions.map((q) => q.why).filter((w, i, a) => a.indexOf(w) === i).join(" "),
+    });
+    emit({ type: "question", questions: paused.questions, token: sealState(paused) });
+    return;
+  }
+  return computeAndReport(paused, [], emit, signal);
+}
+
+/** The code half of the agent: validate, check quotes, compute, test the room, write the summary. */
+async function computeAndReport(ctx: PausedCheck, answers: string[], emit: Emit, signal?: AbortSignal): Promise<void> {
+  const { aiUsed, policyText, policyLabel, headChanges, extractionCheck } = ctx;
+  const models = new Set(ctx.models);
   // Validate both objects at the boundary between the model and the engine.
-  const billOk = BillSchema.safeParse(bill);
-  const policyOk = PolicyTermsSchema.safeParse(policy);
+  const billOk = BillSchema.safeParse(ctx.bill);
+  const policyOk = PolicyTermsSchema.safeParse(ctx.policy);
   if (!billOk.success || !policyOk.success) {
     emit({ type: "error", message: "The extracted data failed validation, so no figures were computed." });
     return;
   }
-  bill = billOk.data;
-  policy = policyOk.data;
+  const bill: Bill = billOk.data;
+  const policy: PolicyTerms = policyOk.data;
 
   // Quotes.
   emit({ type: "step", id: "quotes", status: "running", title: "Checking every quoted clause against the policy text" });
@@ -272,7 +331,7 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
   });
 
   // Money. For an uploaded wording, a list item is cut only when its printed name is in that wording.
-  const uploadText = input.mode === "upload" ? policyText : null;
+  const uploadText = ctx.mode === "upload" ? policyText : null;
   const settleOpts: SettleOptions = uploadText ? { listItemInWording: (name) => verifyQuote(uploadText, name).ok } : {};
   let settlement: Settlement;
   try {
@@ -349,9 +408,9 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
   emit({
     type: "result",
     result: {
-      mode: input.mode,
+      mode: ctx.mode,
       aiUsed,
-      sampleId: input.mode === "sample" ? input.sampleId : undefined,
+      sampleId: ctx.sampleId,
       policyLabel,
       bill,
       policy,
@@ -363,6 +422,7 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
       unconfirmedTerms,
       headChanges,
       models: [...models],
+      answers,
       extractionCheck,
     },
   });
@@ -376,8 +436,8 @@ function headNote(changes: HeadChange[]): string {
     .join("; ")}${changes.length > 3 ? "; and more" : ""}.`;
 }
 
-function summarizeTerms(p: PolicyTerms): string {
-  const parts = [`Sum insured ${formatINR(toPaise(p.sumInsured))}`];
+function summarizeTerms(p: DraftPolicy): string {
+  const parts = [p.sumInsured ? `Sum insured ${formatINR(toPaise(p.sumInsured))}` : "Sum insured not stated"];
   if (p.roomRent.type === "percent_of_si") parts.push(`room ${p.roomRent.percent}% of SI per day`);
   if (p.roomRent.type === "fixed") parts.push(`room ${formatINR(toPaise(p.roomRent.perDay))} per day`);
   if (p.proportionate.applies) parts.push("proportionate deduction");

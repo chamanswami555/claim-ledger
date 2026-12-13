@@ -3,13 +3,13 @@ import { LIST_TITLES, STANDARD_ITEMS } from "../rules/standardLists";
 import { FILED_WORDING_TEXT } from "./filedWordingText";
 
 /**
- * Three sample cases for the demo. The bills are invented and labelled as
+ * Four sample cases for the demo. The bills are invented and labelled as
  * samples. Case "knee" uses a real public filed wording, so its clause
  * quotes are checked against real policy text at run time.
  */
 
 export interface SampleCase {
-  id: "knee" | "dengue" | "cataract";
+  id: "knee" | "dengue" | "cataract" | "typhoid";
   title: string;
   story: string;
   billText: string;
@@ -222,6 +222,24 @@ const cataractBill: Bill = {
   ],
 };
 
+/** The room line has no day count, as on many real bills. The agent must ask before it can apply the per-day limit. */
+const typhoidBill: Bill = {
+  hospital: "Sample General Hospital, Indore",
+  lines: [
+    { id: "b1", description: "Room rent - Private AC room", category: "room", amount: 24000 },
+    { id: "b2", description: "Physician visits (6 visits)", category: "doctor_fees", amount: 4800 },
+    { id: "b3", description: "Pharmacy - antibiotics and IV fluids", category: "pharmacy", amount: 9800 },
+    { id: "b4", description: "Widal test", category: "diagnostics", amount: 600 },
+    { id: "b5", description: "Blood culture and sensitivity", category: "diagnostics", amount: 1800 },
+    { id: "b6", description: "CBC x 3", category: "diagnostics", amount: 1200 },
+    { id: "b7", description: "IV cannula and infusion set", category: "consumables", amount: 450 },
+    { id: "b8", description: "Examination gloves x 40", category: "consumables", amount: 1200 },
+    { id: "b9", description: "Diet charges", category: "other", amount: 1600 },
+    { id: "b10", description: "Registration charges", category: "other", amount: 300 },
+    { id: "b11", description: "Thermometer", category: "consumables", amount: 200 },
+  ],
+};
+
 export const SAMPLE_CASES: readonly SampleCase[] = [
   {
     id: "knee",
@@ -249,6 +267,16 @@ export const SAMPLE_CASES: readonly SampleCase[] = [
     story: "A day-care procedure where a per-eye sub-limit decides the payout.",
     bill: cataractBill,
     billText: billText(cataractBill.hospital!, "Patient: Sample Patient C | Procedure: Cataract surgery, right eye | Day care", cataractBill),
+    policy: demoPolicy(300000),
+    policyText: DEMO_WORDING,
+    policyLabel: "Demo wording written for this app",
+  },
+  {
+    id: "typhoid",
+    title: "Typhoid, days not on the bill",
+    story: "The room line gives no day count. The agent asks for it before it applies the per-day limit.",
+    bill: typhoidBill,
+    billText: billText(typhoidBill.hospital!, "Patient: Sample Patient D | Diagnosis: Typhoid fever", typhoidBill),
     policy: demoPolicy(300000),
     policyText: DEMO_WORDING,
     policyLabel: "Demo wording written for this app",

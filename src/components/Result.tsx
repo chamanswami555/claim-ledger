@@ -72,6 +72,7 @@ export function Result({ result }: { result: AnalysisResult }) {
             : "Written by code from the engine result."}
           {result.models.length ? ` Model: ${result.models.join(", ")}.` : ""}
           {summary.note ? ` ${summary.note}` : ""} {result.aiUsed ? "" : "This run used hand-labelled sample data, not the AI reading."}
+          {result.answers.length ? ` Based on your answers: ${result.answers.join(" ")}` : ""}
         </p>
       </div>
 

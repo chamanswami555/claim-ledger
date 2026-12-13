@@ -192,6 +192,8 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
 .step-title { font: 500 var(--text-sm)/1.35 var(--font-display); color: var(--color-ink); }
 .step-detail { font-size: var(--text-sm); color: var(--color-ink-2); }
 .skeleton { height: 0.9em; width: 60%; background: var(--color-paper-3); }
+.ask-card { margin-top: var(--space-md); padding: var(--space-lg); background: var(--color-sheet); border: var(--rule-hair) solid var(--color-ink); display: grid; gap: var(--space-md); }
+.ask-card h4 { margin: 0; font: 500 var(--text-lg)/1.3 var(--font-display); color: var(--color-ink); }
 .empty, .error-box { padding: var(--space-lg); background: var(--color-sheet); border: var(--rule-hair) dashed var(--color-rule); display: grid; gap: var(--space-sm); }
 .error-box { border-style: solid; border-color: var(--color-cut); background: var(--color-cut-soft); }
 

@@ -49,7 +49,8 @@ export function applyHeadRules(bill: Bill): { bill: Bill; changes: HeadChange[] 
     changes.push({ lineId: l.id, description: l.description, from: l.category, to: head });
     // Days only mean something for room and ICU lines.
     const { days, ...rest } = l;
-    return head === "room" || head === "icu" ? { ...rest, category: head, days: days ?? 1 } : { ...rest, category: head };
+    // A missing day count stays missing, so the agent can ask for it instead of assuming one day.
+    return head === "room" || head === "icu" ? { ...rest, category: head, ...(days !== undefined ? { days } : {}) } : { ...rest, category: head };
   });
   return { bill: { ...bill, lines }, changes };
 }

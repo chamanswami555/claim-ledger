@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { runAnalysis, type AgentEvent, type AnalysisInput } from "@/lib/pipeline/analyze";
+import { runAnalysis, type AgentEvent, type AnalysisInput, type PausedCheck } from "@/lib/pipeline/analyze";
+import { applyAnswers } from "@/lib/pipeline/questions";
+import { openState } from "@/lib/server/resume";
 import { InputError, MAX_FILE_BYTES, readDocField } from "@/lib/server/files";
 import { aiConfigured } from "@/lib/ai/client";
 import { allow, clientKey } from "@/lib/server/rateLimit";
@@ -18,7 +20,12 @@ function paidRunAllowed(ip: string): boolean {
   return allow(`paid:${ip}`, 6, WINDOW) && allow("paid:instance", 120, 60 * 60_000);
 }
 
-const SampleBody = z.object({ sampleId: z.enum(["knee", "dengue", "cataract"]), live: z.boolean().default(false) });
+const SampleBody = z.object({ sampleId: z.enum(["knee", "dengue", "cataract", "typhoid"]), live: z.boolean().default(false) });
+/** An answer to the agent's question: the signed state it sent, and one number per question. */
+const ResumeBody = z.object({
+  resume: z.string().min(10).max(1_500_000),
+  answers: z.record(z.string().max(60), z.number()).refine((a) => Object.keys(a).length <= 10, "too many answers"),
+});
 
 function json(status: number, message: string) {
   return Response.json({ error: message }, { status });
@@ -34,12 +41,26 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     if (contentType.startsWith("application/json")) {
-      const parsed = SampleBody.safeParse(await request.json());
-      if (!parsed.success) return json(400, "Unknown sample request.");
-      const live = parsed.data.live && aiConfigured();
-      const limitOk = live ? paidRunAllowed(ip) : allow(`sample:${ip}`, 60, WINDOW);
-      if (!limitOk) return json(429, "Too many runs from this network. Wait a few minutes.");
-      input = { mode: "sample", sampleId: parsed.data.sampleId, live: parsed.data.live };
+      if (!request.headers.get("content-length")) return json(411, "The request must state its size.");
+      const body: unknown = await request.json();
+      const resume = ResumeBody.safeParse(body);
+      if (resume.success) {
+        const opened = openState<PausedCheck>(resume.data.resume);
+        if (!opened.ok) return json(400, opened.reason === "expired" ? "The question expired after 30 minutes. Run the check again." : "The answer could not be matched to a check. Run the check again.");
+        const paused = opened.state;
+        const limitOk = paused.aiUsed ? paidRunAllowed(ip) : allow(`sample:${ip}`, 60, WINDOW);
+        if (!limitOk) return json(429, "Too many runs from this network. Wait a few minutes.");
+        const applied = applyAnswers(paused.bill, paused.policy, paused.questions, resume.data.answers);
+        if (!applied.ok) return json(400, applied.message);
+        input = { mode: "resume", paused: { ...paused, bill: applied.bill, policy: applied.policy }, notes: applied.notes };
+      } else {
+        const parsed = SampleBody.safeParse(body);
+        if (!parsed.success) return json(400, "Unknown sample request.");
+        const live = parsed.data.live && aiConfigured();
+        const limitOk = live ? paidRunAllowed(ip) : allow(`sample:${ip}`, 60, WINDOW);
+        if (!limitOk) return json(429, "Too many runs from this network. Wait a few minutes.");
+        input = { mode: "sample", sampleId: parsed.data.sampleId, live: parsed.data.live };
+      }
     } else if (contentType.startsWith("multipart/form-data")) {
       if (!aiConfigured()) return json(503, "Reading your own documents needs the AI service, which is not set up on this server. Try a sample bill.");
       if (!request.headers.get("content-length")) return json(411, "The upload must state its size.");
