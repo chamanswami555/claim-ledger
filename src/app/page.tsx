@@ -217,6 +217,21 @@ export default function Home() {
               </div>
               <p className="muted">The model never computes the money.</p>
             </div>
+            <div className="flow">
+              <ol className="flow-steps" aria-label="How one check runs">
+                <li><b>Bill and policy</b><span>PDF, photo or text</span></li>
+                <li><b>Claude reads</b><span>lines, terms, exact quotes</span></li>
+                <li><b>Asks you</b><span>only if a fact is missing</span></li>
+                <li><b>Quote check</b><span>word for word in the policy</span></li>
+                <li><b>Engine</b><span>every rupee, in paise</span></li>
+                <li><b>Ledger</b><span>each cut with its clause</span></li>
+              </ol>
+              <div className="flow-track" aria-hidden="true">
+                <span className="flow-packet"><i /></span>
+                <span className="flow-packet"><i /></span>
+                <span className="flow-packet"><i /></span>
+              </div>
+            </div>
             <div className="method">
               <div>
                 <span className="step-no">01</span>

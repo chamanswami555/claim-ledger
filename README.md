@@ -2,7 +2,12 @@
 
 **See what health insurance won't pay, before discharge.**
 
-Live demo: https://claim-ledger-alpha.vercel.app
+On three bills it had never seen, uploaded as PDFs and as tilted phone photos, it read **57 of 57 lines** and the insurer's payout matched the hand-labelled result **to the paisa in 6 of 6 runs** ([reading test](eval/reading)).
+
+[![Claim Ledger: the bill, what the insurer pays and the clause for every cut](public/cover.png)](https://claim-ledger-alpha.vercel.app)
+
+- Live demo: https://claim-ledger-alpha.vercel.app (try a sample bill, no sign-in)
+- For other agents: MCP server at https://claim-ledger-alpha.vercel.app/api/mcp, tools `check_sample_claim`, `check_claim`, `continue_claim_check`
 
 Add the hospital bill and the policy wording. Claim Ledger predicts each deduction the insurer will make, shows the policy clause behind each one, and drafts a letter that asks the hospital to remove items it should not bill separately.
 

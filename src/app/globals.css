@@ -266,6 +266,34 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
 .method > div:nth-child(3) .step-no { color: var(--px-red-text); }
 .method > div:nth-child(4) .step-no { color: var(--px-green-text); }
 
+/* The pipeline, drawn: packets move along the track from the documents to the ledger. */
+.flow { position: relative; margin-bottom: var(--space-lg); background: var(--color-sheet); border: var(--rule-hair) solid var(--color-rule); }
+.flow-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: relative; z-index: 1; }
+.flow-steps li { position: relative; display: grid; gap: var(--space-2xs); align-content: start; padding: var(--space-xl) var(--space-md) var(--space-lg); min-width: 0; }
+.flow-steps li + li { border-left: var(--rule-hair) solid var(--color-rule); }
+.flow-steps b { font: 500 var(--text-md)/1.25 var(--font-display); color: var(--color-ink); overflow-wrap: break-word; }
+.flow-steps span { font-size: var(--text-sm); color: var(--color-muted); line-height: 1.35; }
+.flow-steps li::before { content: ""; width: 10px; height: 10px; background: var(--color-ink); position: absolute; top: var(--space-lg); left: var(--space-md); }
+.flow-track { position: absolute; left: var(--space-md); right: var(--space-md); top: calc(var(--space-lg) + 3px); height: 4px; background: var(--color-rule); overflow: hidden; }
+.flow-packet { position: absolute; inset: 0; animation: flow-run 4.8s linear infinite; }
+.flow-packet i { position: absolute; left: 0; top: 0; width: 28px; height: 4px; transform: translateX(-28px); }
+.flow-packet:nth-child(1) i { background: var(--color-px-yellow); }
+.flow-packet:nth-child(2) { animation-delay: -1.6s; }
+.flow-packet:nth-child(2) i { background: var(--color-px-purple); }
+.flow-packet:nth-child(3) { animation-delay: -3.2s; }
+.flow-packet:nth-child(3) i { background: var(--color-px-green); }
+@keyframes flow-run { from { transform: translateX(0); } to { transform: translateX(calc(100% + 28px)); } }
+@media (max-width: 900px) {
+  .flow-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow-steps li:nth-child(n+3) { border-top: var(--rule-hair) solid var(--color-rule); }
+  .flow-steps li:nth-child(odd) { border-left: 0; }
+  .flow-track { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-packet { animation: none; }
+  .flow-packet i { display: none; }
+}
+
 /* For agents. */
 .mcp-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap-columns); align-items: start; }
 .mcp-endpoint { grid-column: 1 / span 6; max-height: none; }
