@@ -10,6 +10,29 @@ import { ledgerRows } from "@/lib/view/ledger";
 
 const HERO_ROWS = ["b1", "b2", "b11", "b13", "b23"];
 
+/** A fixed pixel pattern for the dark bar: 0 is empty, 1 to 3 are shades. Fixed, so the server and the page agree. */
+const NOISE = [
+  "00000000302110",
+  "00000003012201",
+  "00000000130112",
+  "00000030201321",
+  "00000001033012",
+  "00000300120231",
+];
+
+function Mark() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <rect x="0" y="0" width="8" height="8" />
+      <rect x="8" y="0" width="8" height="8" />
+      <rect x="16" y="0" width="8" height="8" />
+      <rect x="8" y="8" width="8" height="8" />
+      <rect x="16" y="8" width="8" height="8" />
+      <rect x="16" y="16" width="8" height="8" />
+    </svg>
+  );
+}
+
 function heroData() {
   const sample = getSample("knee")!;
   const s = computeSettlement(sample.bill, sample.policy);
@@ -27,6 +50,7 @@ export default function Home() {
       <header className="topbar">
         <div className="container">
           <Link className="wordmark" href="/">
+            <Mark />
             {BRAND.name}
           </Link>
           <nav aria-label="Main">
@@ -41,8 +65,34 @@ export default function Home() {
       </header>
 
       <main id="main">
-        <section className="hero" aria-labelledby="hero-title">
-          <div className="container hero-grid">
+        <section className="hero-band" aria-labelledby="hero-title">
+          <div className="container">
+            <div className="hero-top">
+              <p className="chip">
+                <span className="chip-sq" aria-hidden="true" />
+                <span className="chip-text">A health claim check, before discharge</span>
+              </p>
+              <div className="pixel-word" aria-hidden="true">
+                <span>Claim</span>
+                <span className="px-slash">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>Ledger</span>
+              </div>
+              <div className="hero-by">
+                <span>
+                  <span className="label">reads</span>the hospital bill and your policy wording
+                </span>
+                <span>
+                  <span className="label">rules</span>IRDAI circular of 29 May 2024
+                </span>
+              </div>
+            </div>
+            <div className="hero-grid">
             <div className="hero-copy">
               <h1 id="hero-title">See what insurance won&rsquo;t pay, before discharge.</h1>
               <p className="lead">Add the bill and the policy. Every cut shows its clause.</p>
@@ -106,13 +156,16 @@ export default function Home() {
                 </span>
               </figcaption>
             </figure>
+            </div>
           </div>
         </section>
 
         <section className="section" id="check" aria-labelledby="check-title">
           <div className="container">
             <div className="section-head">
-              <h2 id="check-title">Check a bill</h2>
+              <div>
+                <h2 id="check-title">Check a bill</h2>
+              </div>
               <p className="muted">
                 Nothing is stored here. Claude reads the documents through the Anthropic API.
               </p>
@@ -121,19 +174,25 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="band-ink" aria-labelledby="rights-title">
+        <section className="section" aria-labelledby="rights-title">
           <div className="container">
-            <h2 id="rights-title">The insurer has three hours.</h2>
-            <div className="rights">
-              {DISCHARGE_RIGHTS.map((r) => (
-                <div className="right" key={r.ref}>
-                  <a className="ref" href={CIRCULAR.url}>{r.ref}</a>
-                  <h3>{r.text}</h3>
-
+            <div className="rights-card">
+              <div className="rights-head">
+                <h2 id="rights-title">The insurer has three hours.</h2>
+                <div className="px-noise" aria-hidden="true">
+                  {NOISE.flatMap((row, y) => [...row].map((t, x) => <i key={`${y}-${x}`} data-t={t} />))}
                 </div>
-              ))}
+              </div>
+              <div className="rights">
+                {DISCHARGE_RIGHTS.map((r) => (
+                  <div className="right" key={r.ref}>
+                    <a className="ref" href={CIRCULAR.url}>{r.ref}</a>
+                    <h3>{r.text}</h3>
+                  </div>
+                ))}
+              </div>
             </div>
-            <p className="small" style={{ marginTop: "var(--space-xl)" }}>
+            <p className="rights-source">
               Source: <a href={CIRCULAR.url}>{CIRCULAR.ref}</a>. If a claim is cut unfairly:{" "}
               {ESCALATION.map((e, i) => (
                 <span key={e.step}>
@@ -149,19 +208,24 @@ export default function Home() {
         <section className="section" id="how" aria-labelledby="how-title">
           <div className="container">
             <div className="section-head">
-              <h2 id="how-title">The model reads. The rules decide.</h2>
+              <div>
+                <h2 id="how-title">The model reads. The rules decide.</h2>
+              </div>
               <p className="muted">The model never computes the money.</p>
             </div>
             <div className="method">
               <div>
+                <span className="step-no">01</span>
                 <h3>Claude reads the documents</h3>
                 <p>It lists the bill lines and copies each clause it uses, word for word.</p>
               </div>
               <div>
+                <span className="step-no">02</span>
                 <h3>Code checks every quote</h3>
                 <p>A quote not found in the policy is flagged.</p>
               </div>
               <div>
+                <span className="step-no">03</span>
                 <h3>Code computes the settlement</h3>
                 <p>
                   {STANDARD_ITEMS.length} standard items, room limits, sub-limits and co-pay, in whole paise.
@@ -175,13 +239,16 @@ export default function Home() {
       <footer className="footer">
         <div className="container footer-grid">
           <div>
-            <p className="wordmark">{BRAND.name}</p>
+            <p className="wordmark">
+              <Mark />
+              {BRAND.name}
+            </p>
             <p className="muted small" style={{ marginTop: "var(--space-sm)" }}>
               A prediction, not legal advice. The insurer decides.
             </p>
           </div>
           <div>
-            <p className="muted">Sources</p>
+            <p className="footer-label">Sources</p>
             <ul>
               <li>
                 <a href={CIRCULAR.url}>{CIRCULAR.ref}</a>, IRDAI, 29 May 2024
