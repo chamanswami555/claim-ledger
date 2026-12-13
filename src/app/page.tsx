@@ -5,6 +5,7 @@ import { CIRCULAR, DISCHARGE_RIGHTS, ESCALATION } from "@/lib/engine/letters";
 import { formatINR } from "@/lib/engine/money";
 import { computeSettlement } from "@/lib/engine/settle";
 import { LISTS_SOURCE, STANDARD_ITEMS } from "@/lib/rules/standardLists";
+import { CGHS_SOURCE } from "@/lib/rules/cghsRates";
 import { getSample } from "@/lib/samples/cases";
 import { ledgerRows } from "@/lib/view/ledger";
 
@@ -298,6 +299,9 @@ export default function Home() {
               </li>
               <li>
                 <a href={LISTS_SOURCE.url}>Filed wording NIAHLIP21275V022021</a>: lists and knee sample
+              </li>
+              <li>
+                <a href={CGHS_SOURCE.url}>CGHS rates</a>, Office Memorandum of 3 October 2025, effective {CGHS_SOURCE.effective}: price check
               </li>
               <li>Sample bills are invented.</li>
             </ul>

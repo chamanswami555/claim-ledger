@@ -15,6 +15,9 @@ It is built for families in India who wait at the billing desk on the day of dis
   - The four standard item lists in Annexure I of the wording: List I (not covered) and Lists II, III and IV (part of room, procedure or treatment charges). 146 items.
   - The room-rent limit, the ICU limit and the proportionate deduction that follows a room above the limit.
   - Sub-limits by procedure, the ambulance limit, the deductible, co-pay and the sum insured.
+- **Asks instead of guessing.** If the bill gives no day count for a room or ICU line, or the wording gives no sum insured, the agent stops and asks one clear question. It asks only when the fact changes the money (a day count matters only under a per-day limit). It then continues without reading the documents again. On the typhoid sample, 4 days gives ₹28,250 from the insurer and 8 days gives ₹42,650, which is why it does not guess.
+- **Checks test prices against CGHS rates.** 28 common tests and the inpatient doctor visit are compared with the CGHS rate list notified on 3 October 2025 (effective 13 October 2025), Tier I city, super speciality column, the highest of the three. A line is shown when it costs more than twice that rate per test or visit. This is information for the family to ask about; it does not change what the insurer pays. Lines that name several tests at once are not compared.
+- **Works from other agents.** The same check is an MCP server at `/api/mcp` (Streamable HTTP, stateless) with three tools: `check_sample_claim`, `check_claim` and `continue_claim_check`.
 - **Shows its work.** Every cut has a reason and the clause it comes from. Each policy term the model reads comes with the quoted words of its clause, and a program checks each of those quotes against the policy text and flags any quote that is not there word for word.
 - **Says what the family can do now.**
   - A letter to the billing desk that lists the items that belong in room, procedure or treatment charges.
@@ -43,13 +46,18 @@ The policy text here is the public filed wording of a family floater policy (UIN
  bill (PDF, photo or text) ──┐
                              ├─> 1. Claude reads ──> bill lines, policy terms + verbatim quotes
  policy wording (PDF/text) ──┘                         │
-                                                      ▼  schema check (zod)
+                                                      ▼  head rules in code, schema check (zod)
+                                         1a. Missing fact that changes the money (room days,
+                                             sum insured)? Stop and ask; continue from a
+                                             signed token, without reading again
+                                                      ▼
                                          2. Quote check: each quote must be in the policy text
                                                       ▼
                                          3. Rules engine (TypeScript, integer paise)
                                             lists → room and ICU limits → proportionate
                                             deduction → sub-limits → ambulance →
                                             deductible → co-pay → sum insured
+                                            + CGHS price check (information only)
                                                       ▼
                                          4. Summary: every number in it must come from
                                             the engine, or the plain rule summary is used
@@ -65,6 +73,7 @@ The policy text here is the public filed wording of a family floater policy (UIN
 - The trace names the model that answered each step, because the API's server-side fallback can answer a declined request with another model.
 - Text inside a document is treated as data. The model is told never to follow instructions written in it, and the summary is written from reason codes and engine figures, not from bill text.
 - The engine checks its own invariant on every run: bill total = insurer pays + the sum of all cuts. If this fails, the run stops with an error and shows no wrong figure.
+- A paused check is not stored on the server. Its state goes to the page in a token signed with HMAC-SHA256 (key derived from `RESUME_SECRET`, or from the API key when that is not set). The server refuses a changed or foreign token, and a token older than 30 minutes.
 - The agent's steps stream to the screen as they run (reading, quote check, list matching, money, summary), so the user sees what was checked.
 
 ## Measured results
@@ -75,7 +84,9 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | Clause quotes in the three samples | All found word for word in the policy text |
 | IRDAI discharge-rule quotes | All found word for word in the circular text |
 | Live reading of the knee sample by the model (three runs, 13 Dec 2026) | All runs: all 23 bill amounts match the hand labels and every policy quote was found word for word (18 of 18, 17 of 17, 17 of 17). Before the head rules: ₹1,08,020 in one run and ₹1,06,220 in the other, because the model put physiotherapy under a treatment head that clause 2.4 reduces in proportion. After the head rules: the model again read physiotherapy as procedure charges, the rule set it back to "other", and the insurer pays ₹1,08,020, the same as the hand labels |
-| Unit tests | 105 pass (`npm test`) |
+| Live reading of the typhoid bill through the MCP tool `check_claim` (13 Dec 2026, local and live site) | The model found no day count and no sum insured, so the agent asked for both. With 4 days and ₹3,00,000 the insurer pays ₹28,250, the same as the hand-labelled data |
+| CGHS rates used by the price check | 28 of 28 rates checked by a script against the text of the notified Annexure I, Tier I table: 0 mismatches |
+| Unit tests | 149 pass (`npm test`) |
 
 The matcher's two first-run misses were then fixed, and a review later added 8 more lines (6 payable lines that broad patterns had cut, and 2 listed items). From that point the set is a regression guard, not a blind test. The labels were written by the team from the Annexure text, not by an outside reviewer. Each rule fix was proven by removing it and watching its test fail.
 
@@ -103,16 +114,17 @@ Other commands: `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ```
 src/
-  app/                  page, layout, styles, API route (POST /api/analyze, NDJSON stream)
+  app/                  page, layout, styles, API routes (POST /api/analyze, NDJSON stream; POST /api/mcp)
   components/           Workbench (input and live trace), Result (ledger, findings, letter)
   lib/
     ai/                 model calls: extraction with structured output, summary
     engine/             types, money in paise, settlement engine, letter, discharge rules
-    rules/              Annexure I lists (146 items) and the line matcher, with the evaluation set
+    rules/              Annexure I lists (146 items), the line matcher, head rules, CGHS rates
+    mcp/                MCP server: the three tools
     verify/             quote check and summary figure check
-    pipeline/           the step-by-step agent run
+    pipeline/           the step-by-step agent run, and the questions it asks
     samples/            sample bills and the filed policy wording text
-    server/             upload checks (type by magic bytes, size limits), rate limit
+    server/             upload checks (type by magic bytes, size limits), rate limit, signed resume token
 ```
 
 ## Privacy and security
@@ -132,10 +144,13 @@ src/
 - **The live AI path needs an API key.** The engine, the lists, the quote check and the samples run without one.
 - **Rate limit** is in memory, so it applies per server instance.
 - **Upload size.** Some hosts cap a request body at about 4.5 MB, so a bill and a policy uploaded together must stay under 4.4 MB. The page checks this before upload.
+- **CGHS price check** covers 28 common tests and the inpatient visit. CGHS rates bind CGHS hospitals, not every private hospital, so a flagged price is a question to ask, not an error.
+- **MCP tools** use the same rate limits as the page. `check_claim` takes text, not files.
 - **Head rules** cover common bill wording. A line they do not match keeps the head the model chose.
 
 ## Sources
 
 - IRDAI, Master Circular on Health Insurance Business, 29 May 2024, IRDAI/HLT/CIR/PRO/84/5/2024: https://irdai.gov.in/document-detail?documentId=4942918
 - Filed policy wording, Family Floater Mediclaim Policy, UIN NIAHLIP21275V022021 (irdai.gov.in): Annexure I lists, room and ICU limits, sub-limits.
+- CGHS rates: Office Memorandum F.No.5-16/CGHS(HQ)/HEC/2024(PartI), 3 October 2025, Annexure I, effective 13 October 2025 (https://cghs.mohfw.gov.in). The copy read for this project was the government mirror at https://www.clri.org/docs/2025/misc/New_CGHS_rates.pdf.
 - Grievance routes: the insurer's grievance officer, then Bima Bharosa (https://bimabharosa.irdai.gov.in), then the Insurance Ombudsman (https://www.cioins.co.in).
