@@ -9,7 +9,7 @@ On three bills it had never seen, uploaded as PDFs and as tilted phone photos, i
 - Live demo: https://claim-ledger-alpha.vercel.app (try a sample bill, no sign-in)
 - For other agents: MCP server at https://claim-ledger-alpha.vercel.app/api/mcp, tools `check_sample_claim`, `check_claim`, `continue_claim_check`
 
-Add the hospital bill and the policy wording. Claim Ledger predicts each deduction the insurer will make, shows the policy clause behind each one, and drafts a letter that asks the hospital to remove items it should not bill separately.
+Add the hospital bill and the policy wording. With only the bill at hand, tick "I only have the bill": the check then uses a public filed wording (New India family floater) and says so on every result. Claim Ledger predicts each deduction the insurer will make, shows the policy clause behind each one, and drafts a letter that asks the hospital to remove items it should not bill separately.
 
 It is built for families in India who wait at the billing desk on the day of discharge and find out the cuts only after the insurer replies.
 
@@ -99,7 +99,7 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | Check | Result |
 |---|---|
 | List matcher on 127 bill lines it had not seen (85 listed items, 42 payable lines), first run | 83 of 85 matched to the exact Annexure item; 0 of 42 payable lines wrongly cut |
-| Clause quotes in the five samples | All found word for word in the policy text |
+| Clause quotes in the seven samples | All found word for word in the policy text |
 | IRDAI discharge-rule quotes | All found word for word in the circular text |
 | Live reading of the knee sample by the model (three runs, 13 Dec 2026) | All runs: all 23 bill amounts match the hand labels and every policy quote was found word for word (18 of 18, 17 of 17, 17 of 17). Before the head rules: ₹1,08,020 in one run and ₹1,06,220 in the other, because the model put physiotherapy under a treatment head that clause 2.4 reduces in proportion. After the head rules: the model again read physiotherapy as procedure charges, the rule set it back to "other", and the insurer pays ₹1,08,020, the same as the hand labels |
 | Live reading of the typhoid bill through the MCP tool `check_claim` (13 Dec 2026, local and live site) | The model found no day count and no sum insured, so the agent asked for both. With 4 days and ₹3,00,000 the insurer pays ₹28,250, the same as the hand-labelled data |
@@ -110,7 +110,9 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | Same bills, two policies | The insurer pays a different amount under each wording (for example ₹1,09,038 under New India and ₹1,10,208 under Oriental for the appendix bill), which is why the check reads the family's own policy |
 | Live site, phone-style photo of the gallbladder bill with the New India wording PDF (13 Dec 2026) | 18 of 18 lines, 17 of 17 quotes, payout equal to the hand labels (₹65,130.78) after the fix below |
 | A bill the team did not make: the filled final-bill specimen from MediKloud, a hospital billing software maker ("made-up patients and sample charges"), page 4 of [their free format PDF](https://www.medikloud.com/hospital-billing-format), with a "SAMPLE" watermark across the lines; as the PDF page and as a phone-style photo, New India wording, sum insured ₹5,00,000 (2 runs, 13 Dec 2026, local) | Both runs: 11 of 11 lines and amounts, the room days, the printed total (₹48,500) and the hospital discount (₹500) read; 19 of 19 and 17 of 17 quotes found. The insurer pays ₹48,000, equal to the engine on the hand labels. The file is not in this repository (no licence is stated); the link is above |
-| Unit tests | 178 pass (`npm test`) |
+| A real bill: a day-care chemotherapy bill that a family posted publicly, with the name, numbers, dates, doctors, hospital and brand names removed (24 lines), as text, New India wording with sum insured ₹5,00,000 (13 Dec 2026, local) | 24 of 24 amounts match the hand labels and 18 of 18 quotes found. The wording caps monoclonal antibodies at ₹1,00,000 (clause 2.13.5); the bill names the drug only as Pembrolizumab, so a rule now treats a drug name that ends in "-mab" as a monoclonal antibody. The insurer pays ₹1,35,775.66, equal to the hand labels. It is a sample on the live site; the source is not linked, so the patient cannot be traced |
+| Bill only, live site (13 Dec 2026): the specimen photo with "I only have the bill" ticked | The agent read the bill, used the public wording with a warning, asked for the sum insured, and with ₹5,00,000 gave ₹48,000, the same as with the wording uploaded |
+| Unit tests | 193 pass (`npm test`) |
 
 The matcher's two first-run misses were then fixed, and a review later added 8 more lines (6 payable lines that broad patterns had cut, and 2 listed items). From that point the set is a regression guard, not a blind test. The labels were written by the team from the Annexure text, not by an outside reviewer. Each rule fix was proven by removing it and watching its test fail.
 
