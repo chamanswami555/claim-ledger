@@ -10,6 +10,9 @@ import { ledgerRows } from "@/lib/view/ledger";
 
 const HERO_ROWS = ["b1", "b2", "b11", "b13", "b23"];
 
+/** The public address, for the MCP snippet. */
+const SITE_URL = "https://claim-ledger-alpha.vercel.app";
+
 /** A fixed pixel pattern for the dark bar: 0 is empty, 1 to 3 are shades. Fixed, so the server and the page agree. */
 const NOISE = [
   "00000000302110",
@@ -217,20 +220,60 @@ export default function Home() {
               <div>
                 <span className="step-no">01</span>
                 <h3>Claude reads the documents</h3>
-                <p>It lists the bill lines and copies each clause it uses, word for word.</p>
+                <p>It lists each bill line and copies each clause word for word.</p>
               </div>
               <div>
                 <span className="step-no">02</span>
-                <h3>Code checks every quote</h3>
-                <p>A quote not found in the policy is flagged.</p>
+                <h3>It asks, it does not guess</h3>
+                <p>A missing day count or sum insured: it stops and asks you.</p>
               </div>
               <div>
                 <span className="step-no">03</span>
+                <h3>Code checks every quote</h3>
+                <p>A quote not in the policy is flagged.</p>
+              </div>
+              <div>
+                <span className="step-no">04</span>
                 <h3>Code computes the settlement</h3>
                 <p>
-                  {STANDARD_ITEMS.length} standard items, room limits, sub-limits and co-pay, in whole paise.
+                  {STANDARD_ITEMS.length} standard items, room limits and co-pay, in paise. Test prices against CGHS rates.
                 </p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" id="agents" aria-labelledby="agents-title">
+          <div className="container">
+            <div className="section-head">
+              <div>
+                <h2 id="agents-title">Call it from your own agent.</h2>
+              </div>
+              <p className="muted">The same check, as an MCP server. Stateless: a paused check travels in a signed token.</p>
+            </div>
+            <div className="mcp-grid">
+              <pre className="letter mcp-endpoint" tabIndex={0} aria-label="MCP endpoint">{`{
+  "mcpServers": {
+    "claim-ledger": {
+      "type": "http",
+      "url": "${SITE_URL}/api/mcp"
+    }
+  }
+}`}</pre>
+              <ul className="mcp-tools">
+                <li>
+                  <code>check_sample_claim</code>
+                  <span>Four sample bills. Free and instant.</span>
+                </li>
+                <li>
+                  <code>check_claim</code>
+                  <span>Your bill and policy text. Claude reads; code computes.</span>
+                </li>
+                <li>
+                  <code>continue_claim_check</code>
+                  <span>Answer the agent&rsquo;s question with the token it returned.</span>
+                </li>
+              </ul>
             </div>
           </div>
         </section>

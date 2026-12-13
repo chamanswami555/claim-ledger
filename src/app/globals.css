@@ -257,13 +257,22 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
 .rights-source { margin-top: var(--space-lg); font-size: var(--text-sm); color: var(--color-ink-2); }
 
 /* How it works. */
-.method { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); }
+.method { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); }
 .method > div { background: var(--color-paper-2); padding: var(--space-lg); display: grid; gap: var(--space-sm); align-content: start; min-height: 13rem; }
 .method h3 { font-size: var(--text-lg); line-height: 1.3; }
 .step-no { font: 400 var(--text-md)/1 var(--font-px); }
 .method > div:nth-child(1) .step-no { color: var(--px-yellow-text); }
 .method > div:nth-child(2) .step-no { color: var(--px-purple-text); }
-.method > div:nth-child(3) .step-no { color: var(--px-green-text); }
+.method > div:nth-child(3) .step-no { color: var(--px-red-text); }
+.method > div:nth-child(4) .step-no { color: var(--px-green-text); }
+
+/* For agents. */
+.mcp-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap-columns); align-items: start; }
+.mcp-endpoint { grid-column: 1 / span 6; max-height: none; }
+.mcp-tools { grid-column: 7 / span 6; list-style: none; margin: 0; padding: 0; display: grid; border-top: var(--rule-hair) solid var(--color-rule-2); }
+.mcp-tools li { display: grid; gap: var(--space-2xs); padding: var(--space-md) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.mcp-tools code { font: 500 var(--text-md)/1.3 var(--font-outlier); color: var(--color-ink); }
+.mcp-tools span { font-size: var(--text-sm); color: var(--color-muted); }
 
 /* Footer. */
 .footer { border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); }
@@ -281,6 +290,7 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
   .hero-copy { border-right: 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
   .bench-input { border-right: 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
   .figures, .rights, .method { grid-template-columns: minmax(0, 1fr); }
+  .mcp-endpoint, .mcp-tools { grid-column: 1 / -1; }
   .figures > div + div, .right + .right { border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); }
   .hide-narrow { display: none; }
 }
@@ -300,3 +310,4 @@ a:hover { color: var(--color-link); text-decoration-color: var(--color-link); }
   .ledger-stack tbody td:nth-last-child(2) { grid-column: 2; }
 }
 .result .sheet { border: var(--rule-hair) solid var(--color-rule); }
+.mcp-endpoint { white-space: pre; overflow-x: auto; }
