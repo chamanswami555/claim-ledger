@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The PDF worker loads unpdf from node_modules at run time, so it must ship with the function.
+  serverExternalPackages: ["unpdf"],
+  outputFileTracingIncludes: { "/api/analyze": ["./node_modules/unpdf/dist/**"] },
   async headers() {
     return [
       {

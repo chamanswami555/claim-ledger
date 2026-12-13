@@ -73,7 +73,15 @@ function policyCite(policy: PolicyTerms, clause: { ref: string; quote: string } 
  *
  * Invariant (tested): billTotal = payable + sum of all finding amounts.
  */
-export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
+export interface SettleOptions {
+  /**
+   * For an uploaded wording: true when the list item's printed name is found in that wording.
+   * A matched item whose name is not in the wording is not cut; a warning asks the family to check it.
+   */
+  listItemInWording?: (itemName: string) => boolean;
+}
+
+export function computeSettlement(bill: Bill, policy: PolicyTerms, opts: SettleOptions = {}): Settlement {
   const findings: Finding[] = [];
   const warnings: string[] = [];
   const siPaise = toPaise(policy.sumInsured);
@@ -106,6 +114,12 @@ export function computeSettlement(bill: Bill, policy: PolicyTerms): Settlement {
     if (!match) continue;
     if (match.item.condition === "nursing-line-present" && !hasNursingLine) continue;
     const { item } = match;
+    if (opts.listItemInWording && !opts.listItemInWording(item.name)) {
+      warnings.push(
+        `"${lr.line.description}" looks like list item "${item.name}", but that item is not in your policy wording, so it was not cut. Check it by hand.`,
+      );
+      continue;
+    }
     lr.listItem = { id: item.id, list: item.list, name: item.name, matchedText: match.matchedText };
     if (lr.payablePaise === 0) continue;
     findings.push({

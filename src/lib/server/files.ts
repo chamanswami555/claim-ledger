@@ -1,3 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { Worker } from "node:worker_threads";
 import type { DocInput } from "../ai/extract";
 
 /** Below the 4.5 MB request body limit of serverless functions on Vercel. */
@@ -41,11 +45,79 @@ export async function readDocField(file: FormDataEntryValue | null, text: FormDa
 }
 
 /**
+ * Code for the PDF worker. It runs in its own thread, so a slow or hostile PDF can be stopped:
+ * the main thread terminates the worker when the time limit passes, which ends the parsing too.
+ */
+const PDF_WORKER_CODE = `
+const { parentPort, workerData } = require("node:worker_threads");
+import(workerData.lib)
+  .then(async ({ getDocumentProxy, extractText }) => {
+    const pdf = await getDocumentProxy(new Uint8Array(workerData.bytes));
+    if (pdf.numPages > workerData.maxPages) return parentPort.postMessage({ pages: pdf.numPages, text: null });
+    const r = await extractText(pdf, { mergePages: true });
+    parentPort.postMessage({ pages: pdf.numPages, text: r.text });
+  })
+  .catch(() => parentPort.postMessage({ failed: true }));
+`;
+
+type WorkerOutcome = { pages: number; text: string | null } | { failed: true } | "timeout" | "unavailable";
+
+function unpdfEntry(): string | null {
+  const file = join(process.cwd(), "node_modules", "unpdf", "dist", "index.mjs");
+  return existsSync(file) ? pathToFileURL(file).href : null;
+}
+
+export function pdfInWorker(bytes: Uint8Array, maxPages: number, timeoutMs: number): Promise<WorkerOutcome> {
+  const lib = unpdfEntry();
+  if (!lib) return Promise.resolve("unavailable");
+  return new Promise((resolve) => {
+    let worker: Worker;
+    try {
+      worker = new Worker(PDF_WORKER_CODE, { eval: true, workerData: { lib, bytes, maxPages }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+    } catch {
+      resolve("unavailable");
+      return;
+    }
+    let done = false;
+    const finish = (o: WorkerOutcome) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      void worker.terminate();
+      resolve(o);
+    };
+    const timer = setTimeout(() => finish("timeout"), timeoutMs);
+    worker.once("message", (m: WorkerOutcome) => finish(m));
+    worker.once("error", () => finish({ failed: true }));
+    worker.once("exit", () => finish({ failed: true }));
+  });
+}
+
+/**
  * The PDF's text layer, used only to check quotes word for word. Bounded in pages, time and length:
  * a PDF above the page limit is refused, and a slow or huge text layer gives no text (quotes are then
- * marked for a check by hand), never a stalled request.
+ * marked for a check by hand), never a stalled request. Parsing runs in a worker thread that is
+ * terminated at the time limit; if a host cannot start the worker, it runs here with a timed wait.
  */
-async function pdfText(bytes: Uint8Array, label: string): Promise<string | null> {
+export async function pdfText(bytes: Uint8Array, label: string, opts: { timeoutMs?: number; maxPages?: number } = {}): Promise<string | null> {
+  const timeoutMs = opts.timeoutMs ?? PDF_TEXT_TIMEOUT_MS;
+  const maxPages = opts.maxPages ?? MAX_PDF_PAGES;
+  const outcome = await pdfInWorker(bytes, maxPages, timeoutMs);
+  if (outcome !== "unavailable") {
+    if (outcome === "timeout" || "failed" in outcome) return null;
+    if (outcome.pages > maxPages) throw new InputError(`The ${label} PDF has more than ${maxPages} pages.`);
+    return cleanText(outcome.text);
+  }
+  console.error("pdf worker unavailable; reading in the request thread");
+  return pdfTextInThread(bytes, label, maxPages, timeoutMs);
+}
+
+function cleanText(text: string | null): string | null {
+  if (!text || !text.trim()) return null;
+  return text.length > MAX_TEXT_CHARS * 2 ? null : text;
+}
+
+async function pdfTextInThread(bytes: Uint8Array, label: string, maxPages: number, timeoutMs: number): Promise<string | null> {
   const { extractText, getDocumentProxy } = await import("unpdf");
   let pdf: Awaited<ReturnType<typeof getDocumentProxy>>;
   try {
@@ -53,15 +125,14 @@ async function pdfText(bytes: Uint8Array, label: string): Promise<string | null>
   } catch {
     return null;
   }
-  if (pdf.numPages > MAX_PDF_PAGES) throw new InputError(`The ${label} PDF has more than ${MAX_PDF_PAGES} pages.`);
+  if (pdf.numPages > maxPages) throw new InputError(`The ${label} PDF has more than ${maxPages} pages.`);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), PDF_TEXT_TIMEOUT_MS);
+      timer = setTimeout(() => resolve(null), timeoutMs);
     });
     const result = await Promise.race([extractText(pdf, { mergePages: true }).then((r) => r.text), timeout]);
-    if (!result || !result.trim()) return null;
-    return result.length > MAX_TEXT_CHARS * 2 ? null : result;
+    return cleanText(result);
   } catch {
     return null;
   } finally {

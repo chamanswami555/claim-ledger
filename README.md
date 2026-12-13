@@ -51,14 +51,18 @@ The policy text here is the public filed wording of a family floater policy (UIN
                                             deduction → sub-limits → ambulance →
                                             deductible → co-pay → sum insured
                                                       ▼
-                                         4. Summary: every number of 100 or more in it must
-                                            come from the engine, or the plain rule summary is used
+                                         4. Summary: every number in it must come from
+                                            the engine, or the plain rule summary is used
                                                       ▼
                                          ledger, findings, letter, discharge rights
 ```
 
 - The language model only reads documents and writes the plain-language summary. It never computes money.
 - The model never computes money: it reads amounts and terms, and code does the arithmetic. The model can still misread a document, so every line it read is shown in the ledger and every term carries its quoted clause, for the family to check against the paper.
+- The head of a bill line (room, surgeon fees, pharmacy and so on) decides whether it is paid at the room ratio, so it is a rule, not a reading. Fixed rules in code (`src/lib/rules/heads.ts`) set the head whenever they match, and the trace lists every line whose head they changed.
+- If a clause that drives a cut (room limit, ICU limit, proportionate deduction, co-pay, deductible, sub-limit, lists) is not found word for word in the wording, the result says so above the figures.
+- For an uploaded wording, a list item is cut only when its printed name is found in that wording. Otherwise the line is not cut and a note asks for a check by hand.
+- The trace names the model that answered each step, because the API's server-side fallback can answer a declined request with another model.
 - Text inside a document is treated as data. The model is told never to follow instructions written in it, and the summary is written from reason codes and engine figures, not from bill text.
 - The engine checks its own invariant on every run: bill total = insurer pays + the sum of all cuts. If this fails, the run stops with an error and shows no wrong figure.
 - The agent's steps stream to the screen as they run (reading, quote check, list matching, money, summary), so the user sees what was checked.
@@ -70,8 +74,8 @@ The policy text here is the public filed wording of a family floater policy (UIN
 | List matcher on 127 bill lines it had not seen (85 listed items, 42 payable lines), first run | 83 of 85 matched to the exact Annexure item; 0 of 42 payable lines wrongly cut |
 | Clause quotes in the three samples | All found word for word in the policy text |
 | IRDAI discharge-rule quotes | All found word for word in the circular text |
-| Live reading of the knee sample by the model (two runs, 13 Dec 2026) | Both runs: all 23 bill amounts match the hand labels and every policy quote was found word for word (18 of 18, 17 of 17). Insurer pays: ₹1,08,020 in one run, the same as the hand labels; ₹1,06,220 in the other, because the model put physiotherapy under a treatment head that clause 2.4 reduces in proportion |
-| Unit tests | 81 pass (`npm test`) |
+| Live reading of the knee sample by the model (three runs, 13 Dec 2026) | All runs: all 23 bill amounts match the hand labels and every policy quote was found word for word (18 of 18, 17 of 17, 17 of 17). Before the head rules: ₹1,08,020 in one run and ₹1,06,220 in the other, because the model put physiotherapy under a treatment head that clause 2.4 reduces in proportion. After the head rules: the model again read physiotherapy as procedure charges, the rule set it back to "other", and the insurer pays ₹1,08,020, the same as the hand labels |
+| Unit tests | 105 pass (`npm test`) |
 
 The matcher's two first-run misses were then fixed, and a review later added 8 more lines (6 payable lines that broad patterns had cut, and 2 listed items). From that point the set is a regression guard, not a blind test. The labels were written by the team from the Annexure text, not by an outside reviewer. Each rule fix was proven by removing it and watching its test fail.
 
@@ -114,19 +118,21 @@ src/
 ## Privacy and security
 
 - This app stores nothing. Documents are held in memory for the request only, and document content is not logged. To be read, documents are sent to the Anthropic API, where they are handled under Anthropic's API data terms.
-- Uploads are checked by their first bytes (PDF, PNG, JPEG, WebP), limited to 4 MB per file, 80 PDF pages and 200,000 characters of pasted text. Reading a PDF's text layer has a time limit.
-- Runs that call the model are limited to 6 per client network in 10 minutes and 120 per server instance in an hour. Security headers deny framing.
+- Uploads are checked by their first bytes (PDF, PNG, JPEG, WebP), limited to 4 MB per file, 80 PDF pages and 200,000 characters of pasted text. The page also checks that both files together stay under 4.4 MB. A PDF is parsed in a worker thread that is stopped after 8 seconds.
+- Runs that call the model are limited to 6 per client network in 10 minutes and 120 per server instance in an hour. The client address is read from one trusted header only: `x-vercel-forwarded-for` on Vercel, `x-real-ip` behind your own proxy (set `TRUSTED_IP_HEADER` to change it). Your proxy must set `X-Real-IP` itself. Security headers deny framing.
+- One deadline covers the whole request (110 seconds on Vercel) and stops every model call when it passes.
 - The API key stays on the server. Text inside an uploaded document is treated as data, and the model is told never to follow instructions written in it.
 
 ## Known limitations
 
 - **A prediction, not a decision.** The insurer and its TPA decide the claim. The tool shows what the policy wording says and what follows from it.
-- **The standard lists.** The 146 items are taken from one filed wording (UIN NIAHLIP21275V022021). For an uploaded policy, the model only reports whether the wording carries the standard lists; if it does, the engine applies these 146 items. IRDAI's 2020 standardisation circular (IRDAI/HLT/REG/CIR/193/07/2020) set the lists for all insurers; the Master Circular of 29 May 2024 supersedes it (Annexure-6, item 1), and wordings filed with the lists still carry them as contract terms. A wording that changed the lists would need a check by hand, and a policy without the annexure gets no list cuts.
+- **The standard lists.** The 146 items are taken from one filed wording (UIN NIAHLIP21275V022021). For an uploaded policy, the model reports whether the wording carries the standard lists; if it does, the engine cuts a matched item only when the item's printed name is found in the uploaded wording. IRDAI's 2020 standardisation circular (IRDAI/HLT/REG/CIR/193/07/2020) set the lists for all insurers; the Master Circular of 29 May 2024 supersedes it (Annexure-6, item 1), and wordings filed with the lists still carry them as contract terms. A wording that changed the lists would need a check by hand, and a policy without the annexure gets no list cuts.
 - **Scanned policies.** If a policy PDF has no text layer, quotes cannot be checked word for word. Each such quote is marked "Not found: check by hand".
 - **Medical decisions are out of scope:** waiting periods, exclusions for pre-existing disease and medical necessity are not judged.
 - **The live AI path needs an API key.** The engine, the lists, the quote check and the samples run without one.
 - **Rate limit** is in memory, so it applies per server instance.
-- **Upload size.** Some hosts cap a request body at about 4.5 MB, which limits a bill and a policy uploaded together.
+- **Upload size.** Some hosts cap a request body at about 4.5 MB, so a bill and a policy uploaded together must stay under 4.4 MB. The page checks this before upload.
+- **Head rules** cover common bill wording. A line they do not match keeps the head the model chose.
 
 ## Sources
 

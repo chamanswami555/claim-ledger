@@ -1,13 +1,14 @@
-import { aiConfigured, describeApiError } from "../ai/client";
+import { MODEL, aiConfigured, describeApiError } from "../ai/client";
 import { extractBill, extractPolicy, type DocInput } from "../ai/extract";
 import { ruleSummary, writeSummary, type SummaryResult } from "../ai/summary";
 import { hospitalLetter } from "../engine/letters";
 import { formatINR, toPaise } from "../engine/money";
-import { computeSettlement } from "../engine/settle";
+import { computeSettlement, type SettleOptions } from "../engine/settle";
 import { BillSchema, PolicyTermsSchema, type Bill, type Citation, type PolicyTerms, type Settlement } from "../engine/types";
 import { getSample } from "../samples/cases";
 import { checkSummaryFigures } from "../verify/summary";
 import { verifyQuote } from "../verify/quotes";
+import { applyHeadRules, type HeadChange } from "../rules/heads";
 
 export type StepId = "bill" | "policy" | "quotes" | "lists" | "money" | "whatif" | "summary";
 export type StepStatus = "running" | "done" | "skipped" | "warn" | "error";
@@ -37,6 +38,12 @@ export interface AnalysisResult {
   hospitalLetter: string | null;
   /** What the family would pay with a room inside the limit; null when the room was within it. */
   roomWhatIf: { youPayPaise: number; payablePaise: number; costOfRoomPaise: number } | null;
+  /** Policy terms that drive a cut in this result but whose quote was not found in the wording. */
+  unconfirmedTerms: string[];
+  /** Bill lines whose head the fixed rules changed from the model's reading. */
+  headChanges: HeadChange[];
+  /** Models that answered, when the AI read the documents. */
+  models: string[];
   /** Extraction compared with the hand-labelled sample data, when a sample ran live. */
   extractionCheck?: { linesExpected: number; linesMatched: number; amountsMatched: number };
 }
@@ -61,7 +68,7 @@ function collectClauses(p: PolicyTerms): Array<{ term: string; clause: Citation 
   return out.filter((c): c is { term: string; clause: Citation } => Boolean(c.clause));
 }
 
-export function roomWhatIf(bill: Bill, policy: PolicyTerms, s: Settlement): AnalysisResult["roomWhatIf"] {
+export function roomWhatIf(bill: Bill, policy: PolicyTerms, s: Settlement, opts: SettleOptions = {}): AnalysisResult["roomWhatIf"] {
   // Any room line above the daily limit counts, even when the average day is inside it.
   if (!s.room || !s.findings.some((f) => f.code === "ROOM_RENT_ABOVE_LIMIT")) return null;
   const capRupees = s.room.eligiblePerDayPaise / 100;
@@ -71,8 +78,25 @@ export function roomWhatIf(bill: Bill, policy: PolicyTerms, s: Settlement): Anal
       l.category === "room" && l.amount / (l.days ?? 1) > capRupees ? { ...l, amount: capRupees * (l.days ?? 1) } : l,
     ),
   };
-  const alt = computeSettlement(adjusted, policy);
+  const alt = computeSettlement(adjusted, policy, opts);
   return { youPayPaise: alt.youPayPaise, payablePaise: alt.payablePaise, costOfRoomPaise: s.youPayPaise - alt.youPayPaise };
+}
+
+/** Clause terms whose cut appears in the settlement, so an unconfirmed quote for them changes the figures. */
+export function unconfirmedDrivingTerms(checks: ClauseCheck[], s: Settlement): string[] {
+  const codes = new Set(s.findings.map((f) => f.code));
+  const drives = (term: string): boolean => {
+    if (term === "Room rent limit") return codes.has("ROOM_RENT_ABOVE_LIMIT");
+    if (term === "ICU limit") return codes.has("ICU_ABOVE_LIMIT");
+    if (term === "Proportionate deduction") return codes.has("PROPORTIONATE_DEDUCTION");
+    if (term === "Co-payment") return codes.has("COPAY");
+    if (term === "Deductible") return codes.has("DEDUCTIBLE");
+    if (term === "Ambulance cover") return codes.has("AMBULANCE_LIMIT");
+    if (term === "Standard item lists") return [...codes].some((c) => c.startsWith("LIST_"));
+    if (term.startsWith("Sub-limit")) return codes.has("SUB_LIMIT");
+    return false;
+  };
+  return checks.filter((c) => !c.verified && drives(c.term)).map((c) => c.term);
 }
 
 function compareExtraction(expected: Bill, got: Bill) {
@@ -102,6 +126,9 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
   let policyText: string | null;
   let policyLabel: string;
   let aiUsed = false;
+  let headChanges: HeadChange[] = [];
+  const models = new Set<string>();
+  const modelNote = (m: string) => (m === MODEL ? `Read by ${m}.` : `Answered by the fallback model ${m}, not ${MODEL}.`);
   let extractionCheck: AnalysisResult["extractionCheck"];
 
   if (input.mode === "sample") {
@@ -115,31 +142,44 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
     if (input.live && ai) {
       aiUsed = true;
       emit({ type: "step", id: "bill", status: "running", title: "Reading the hospital bill" });
+      let billModel = MODEL;
       try {
-        bill = (await extractBill({ kind: "text", text: sample.billText }, signal)).bill;
+        const read = await extractBill({ kind: "text", text: sample.billText }, signal);
+        models.add(read.model);
+        ({ bill, changes: headChanges } = applyHeadRules(read.bill));
+        billModel = read.model;
       } catch (err) {
-        emit({ type: "step", id: "bill", status: "error", title: "Reading the hospital bill", detail: describeApiError(err) });
-        emit({ type: "error", message: describeApiError(err) });
+        emit({ type: "step", id: "bill", status: "error", title: "Reading the hospital bill", detail: describeApiError(err, signal) });
+        emit({ type: "error", message: describeApiError(err, signal) });
         return;
       }
       extractionCheck = compareExtraction(sample.bill, bill);
       emit({
         type: "step",
         id: "bill",
-        status: "done",
+        status: billModel === MODEL ? "done" : "warn",
         title: "Read the hospital bill",
-        detail: `${bill.lines.length} lines. ${extractionCheck.amountsMatched} of ${extractionCheck.linesExpected} amounts match the hand-labelled sample.`,
+        detail: `${bill.lines.length} lines. ${extractionCheck.amountsMatched} of ${extractionCheck.linesExpected} amounts match the hand-labelled sample.${headNote(headChanges)} ${modelNote(billModel)}`,
       });
       emit({ type: "step", id: "policy", status: "running", title: "Reading the policy wording" });
+      let policyModel = MODEL;
       try {
         const ex = await extractPolicy({ kind: "text", text: sample.policyText }, signal);
+        models.add(ex.model);
         policy = { ...ex.terms, sumInsured: ex.terms.sumInsured ?? sample.policy.sumInsured };
+        policyModel = ex.model;
       } catch (err) {
-        emit({ type: "step", id: "policy", status: "error", title: "Reading the policy wording", detail: describeApiError(err) });
-        emit({ type: "error", message: describeApiError(err) });
+        emit({ type: "step", id: "policy", status: "error", title: "Reading the policy wording", detail: describeApiError(err, signal) });
+        emit({ type: "error", message: describeApiError(err, signal) });
         return;
       }
-      emit({ type: "step", id: "policy", status: "done", title: "Read the policy wording", detail: summarizeTerms(policy) });
+      emit({
+        type: "step",
+        id: "policy",
+        status: policyModel === MODEL ? "done" : "warn",
+        title: "Read the policy wording",
+        detail: `${summarizeTerms(policy)} ${modelNote(policyModel)}`,
+      });
     } else {
       bill = sample.bill;
       policy = sample.policy;
@@ -159,27 +199,30 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
     emit({ type: "step", id: "policy", status: "running", title: "Reading the policy wording" });
     const [b, p] = await Promise.allSettled([extractBill(input.bill, signal), extractPolicy(input.policy, signal)]);
     if (b.status === "rejected") {
-      emit({ type: "step", id: "bill", status: "error", title: "Reading the hospital bill", detail: describeApiError(b.reason) });
-      emit({ type: "error", message: describeApiError(b.reason) });
+      emit({ type: "step", id: "bill", status: "error", title: "Reading the hospital bill", detail: describeApiError(b.reason, signal) });
+      emit({ type: "error", message: describeApiError(b.reason, signal) });
       return;
     }
-    bill = b.value.bill;
+    models.add(b.value.model);
+    ({ bill, changes: headChanges } = applyHeadRules(b.value.bill));
     emit({
       type: "step",
       id: "bill",
-      status: b.value.isItemised ? "done" : "warn",
+      status: b.value.isItemised && b.value.model === MODEL ? "done" : "warn",
       title: "Read the hospital bill",
-      detail: b.value.isItemised
-        ? `${bill.lines.length} lines, total ${formatINR(bill.lines.reduce((t, l) => t + toPaise(l.amount), 0))}.`
-        : "This bill is not itemised. Ask the hospital for the itemised final bill: item checks need it.",
+      detail: `${
+        b.value.isItemised
+          ? `${bill.lines.length} lines, total ${formatINR(bill.lines.reduce((t, l) => t + toPaise(l.amount), 0))}.`
+          : "This bill is not itemised. Ask the hospital for the itemised final bill: item checks need it."
+      }${headNote(headChanges)} ${modelNote(b.value.model)}`,
     });
     if (bill.lines.length === 0) {
       emit({ type: "error", message: "No bill lines were found in the file." });
       return;
     }
     if (p.status === "rejected") {
-      emit({ type: "step", id: "policy", status: "error", title: "Reading the policy wording", detail: describeApiError(p.reason) });
-      emit({ type: "error", message: describeApiError(p.reason) });
+      emit({ type: "step", id: "policy", status: "error", title: "Reading the policy wording", detail: describeApiError(p.reason, signal) });
+      emit({ type: "error", message: describeApiError(p.reason, signal) });
       return;
     }
     const si = input.sumInsured ?? p.value.terms.sumInsured;
@@ -189,7 +232,14 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
       return;
     }
     policy = { ...p.value.terms, sumInsured: si };
-    emit({ type: "step", id: "policy", status: "done", title: "Read the policy wording", detail: summarizeTerms(policy) });
+    models.add(p.value.model);
+    emit({
+      type: "step",
+      id: "policy",
+      status: p.value.model === MODEL ? "done" : "warn",
+      title: "Read the policy wording",
+      detail: `${summarizeTerms(policy)} ${modelNote(p.value.model)}`,
+    });
   }
 
   // Validate both objects at the boundary between the model and the engine.
@@ -221,33 +271,41 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
       : `${verified} of ${clauseChecks.length} quotes found word for word in the wording.`,
   });
 
-  // Money.
+  // Money. For an uploaded wording, a list item is cut only when its printed name is in that wording.
+  const uploadText = input.mode === "upload" ? policyText : null;
+  const settleOpts: SettleOptions = uploadText ? { listItemInWording: (name) => verifyQuote(uploadText, name).ok } : {};
   let settlement: Settlement;
   try {
-    settlement = computeSettlement(bill, policy);
+    settlement = computeSettlement(bill, policy, settleOpts);
   } catch {
     emit({ type: "error", message: "The settlement check failed its own consistency test, so no figures are shown." });
     return;
   }
   const listed = settlement.lines.filter((l) => l.listItem).length;
+  const notInWording = settlement.warnings.filter((w) => w.includes("is not in your policy wording")).length;
+  const unconfirmedTerms = unconfirmedDrivingTerms(clauseChecks, settlement);
   emit({
     type: "step",
     id: "lists",
     status: policy.usesStandardLists ? "done" : "warn",
     title: "Matched each line to the policy's Annexure I lists",
     detail: policy.usesStandardLists
-      ? `${listed} of ${bill.lines.length} lines are in a list. ${formatINR(settlement.removablePaise)} can be removed by the hospital.`
+      ? `${listed} of ${bill.lines.length} lines are in a list. ${formatINR(settlement.removablePaise)} can be removed by the hospital.${
+          notInWording ? ` ${notInWording} line(s) look like list items that are not in your wording, so they were not cut.` : ""
+        }`
       : "The wording has no standard lists. Item checks were skipped.",
   });
   emit({
     type: "step",
     id: "money",
-    status: "done",
+    status: unconfirmedTerms.length ? "warn" : "done",
     title: "Computed the settlement with the policy rules",
-    detail: `Insurer likely pays ${formatINR(settlement.payablePaise)} of ${formatINR(settlement.billTotalPaise)}. ${settlement.findings.length} deductions, each with a clause.`,
+    detail: `Insurer likely pays ${formatINR(settlement.payablePaise)} of ${formatINR(settlement.billTotalPaise)}. ${settlement.findings.length} deductions, each with a clause.${
+      unconfirmedTerms.length ? ` These figures depend on a clause not found in the wording: ${unconfirmedTerms.join(", ")}.` : ""
+    }`,
   });
 
-  const whatIf = roomWhatIf(bill, policy, settlement);
+  const whatIf = roomWhatIf(bill, policy, settlement, settleOpts);
   emit({
     type: "step",
     id: "whatif",
@@ -264,9 +322,10 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
     emit({ type: "step", id: "summary", status: "running", title: "Writing the plain-language summary" });
     try {
       summary = await writeSummary(settlement, signal);
+      if (summary.model) models.add(summary.model);
     } catch (err) {
       const text = ruleSummary(settlement);
-      summary = { text, source: "rules", check: checkSummaryFigures(text, settlement), note: describeApiError(err) };
+      summary = { text, source: "rules", check: checkSummaryFigures(text, settlement), note: describeApiError(err, signal) };
     }
   } else {
     const text = ruleSummary(settlement);
@@ -277,8 +336,15 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
     id: "summary",
     status: summary.note ? "warn" : "done",
     title: summary.source === "model" ? "Wrote the summary and checked every rupee in it" : "Wrote the summary from the rules",
-    detail: summary.note ?? `${summary.check.checked} rupee figures checked against the engine. ${summary.check.unknown.length} unknown.`,
+    detail: summary.note ?? `${summary.check.checked} numbers checked against the engine. ${summary.check.unknown.length} unknown.`,
   });
+  if (unconfirmedTerms.length) {
+    // Added by code after the check: the family must know the figures rest on an unconfirmed clause.
+    summary = {
+      ...summary,
+      text: `${summary.text} These figures depend on a policy clause that was not found word for word in the wording (${unconfirmedTerms.join(", ")}). Check it by hand before you rely on them.`,
+    };
+  }
 
   emit({
     type: "result",
@@ -294,9 +360,20 @@ export async function runAnalysis(input: AnalysisInput, emit: Emit, signal?: Abo
       summary,
       hospitalLetter: hospitalLetter(settlement, { hospital: bill.hospital, policyName: policy.name, policyUin: policy.uin }),
       roomWhatIf: whatIf,
+      unconfirmedTerms,
+      headChanges,
+      models: [...models],
       extractionCheck,
     },
   });
+}
+
+function headNote(changes: HeadChange[]): string {
+  if (!changes.length) return "";
+  return ` ${changes.length} line head(s) set by the fixed rules, not the model: ${changes
+    .slice(0, 3)
+    .map((c) => `"${c.description.slice(0, 40)}" to ${c.to.replace(/_/g, " ")}`)
+    .join("; ")}${changes.length > 3 ? "; and more" : ""}.`;
 }
 
 function summarizeTerms(p: PolicyTerms): string {

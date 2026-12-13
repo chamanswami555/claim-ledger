@@ -24,7 +24,15 @@ describe("summary figure check", () => {
     expect(checkSummaryFigures(text, s).ok).toBe(false);
   });
 
-  it("allows small numbers such as days and clause numbers", () => {
+  it("allows small numbers the engine produced: days, clause numbers, the room percentage", () => {
     expect(checkSummaryFigures("The stay was 5 days. Clause 2.1 sets the limit at 1% a day.", s).ok).toBe(true);
+  });
+
+  it.each([
+    ["a co-payment the policy does not have", "Your co-payment is 20%."],
+    ["a wrong number of days", "The stay was 9 days."],
+    ["a wrong clause number", "Clause 7.3 sets the limit."],
+  ])("rejects a small number the engine did not produce: %s", (_name, text) => {
+    expect(checkSummaryFigures(text, s).ok).toBe(false);
   });
 });

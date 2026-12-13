@@ -14,7 +14,8 @@ export function aiConfigured(): boolean {
 
 export function getClient(): Anthropic {
   if (!aiConfigured()) throw new Error("ANTHROPIC_API_KEY is not set");
-  client ??= new Anthropic({ timeout: 120_000, maxRetries: 2 });
+  // One retry per call. The route also sets one deadline for the whole request (see route.ts).
+  client ??= new Anthropic({ timeout: 120_000, maxRetries: 1 });
   return client;
 }
 
@@ -28,7 +29,10 @@ export class AiStepError extends Error {
 }
 
 /** Map SDK errors to a short message a person can act on. Never include document content. */
-export function describeApiError(err: unknown): string {
+export function describeApiError(err: unknown, signal?: AbortSignal): string {
+  if (signal?.aborted && signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") {
+    return "The check took longer than the time limit. Try again, or use a shorter document.";
+  }
   if (err instanceof AiStepError) return err.message;
   if (err instanceof Anthropic.AuthenticationError) return "The AI service rejected the server key.";
   if (err instanceof Anthropic.RateLimitError) return "The AI service is busy. Try again in a minute.";

@@ -34,6 +34,13 @@ export function Result({ result }: { result: AnalysisResult }) {
         </div>
       </div>
 
+      {result.unconfirmedTerms.length > 0 && (
+        <p className="caution" role="note">
+          These figures depend on a policy clause that was not found word for word in the wording: {result.unconfirmedTerms.join(", ")}. Check
+          that clause by hand before you rely on the figures.
+        </p>
+      )}
+
       {(roomWhatIf || s.removablePaise > 0) && (
         <div className="callout">
           {roomWhatIf ? (
@@ -61,8 +68,9 @@ export function Result({ result }: { result: AnalysisResult }) {
         <p className="summary">{summary.text}</p>
         <p className="provenance">
           {summary.source === "model"
-            ? `Written by Claude. ${summary.check.checked} rupee figures in it were checked against the engine: all match.`
+            ? `Written by Claude. ${summary.check.checked} numbers in it were checked against the engine: all match.`
             : "Written by code from the engine result."}
+          {result.models.length ? ` Model: ${result.models.join(", ")}.` : ""}
           {summary.note ? ` ${summary.note}` : ""} {result.aiUsed ? "" : "This run used hand-labelled sample data, not the AI reading."}
         </p>
       </div>

@@ -4,6 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentEvent, AnalysisResult, StepId, StepStatus } from "@/lib/pipeline/analyze";
 import { Result } from "./Result";
 
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 4_400_000;
+
 const CASES = [
   { id: "knee", title: "Knee replacement, deluxe room", story: "Rs. 7,500 room, Rs. 3,000 limit. Real filed wording." },
   { id: "dengue", title: "Dengue, 4 days", story: "Many small lines that should not be billed." },
@@ -123,9 +126,24 @@ export function Workbench() {
   function onSubmitUpload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    let total = 0;
     for (const k of ["billFile", "policyFile"]) {
       const f = form.get(k);
-      if (f instanceof File && f.size === 0) form.delete(k);
+      if (!(f instanceof File)) continue;
+      if (f.size === 0) {
+        form.delete(k);
+        continue;
+      }
+      if (f.size > MAX_FILE_BYTES) {
+        setPhase({ kind: "error", message: `The ${k === "billFile" ? "bill" : "policy"} file is larger than 4 MB. Use a smaller photo or paste the text.` });
+        return;
+      }
+      total += f.size;
+    }
+    // The host refuses a request above about 4.5 MB before the app can answer, so check the total here.
+    if (total > MAX_TOTAL_BYTES) {
+      setPhase({ kind: "error", message: "Together the two files must be under 4.4 MB. Use smaller photos, or paste the policy text instead of the file." });
+      return;
     }
     void run({ kind: "form", form });
   }

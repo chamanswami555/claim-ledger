@@ -19,17 +19,25 @@ export function allow(key: string, limit: number, windowMs: number, now = Date.n
   return true;
 }
 
+export type TrustedIpHeader = "x-vercel-forwarded-for" | "x-real-ip";
+
 /**
- * The client address for rate limits. On Vercel, x-vercel-forwarded-for is set by the platform and a
- * client cannot set it. IPv6 addresses are cut to their /64 network, because one user often holds a
- * whole /64.
+ * The one header that carries the client address. Only one is read, because a client can send any
+ * header itself: on Vercel the platform sets x-vercel-forwarded-for; behind our own proxy the proxy
+ * must set x-real-ip. Override with TRUSTED_IP_HEADER.
  */
-export function clientKey(headers: Headers): string {
-  const ip =
-    headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-    headers.get("x-real-ip")?.trim() ||
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown";
+export function trustedIpHeader(env: Record<string, string | undefined> = process.env): TrustedIpHeader {
+  const set = env.TRUSTED_IP_HEADER?.toLowerCase();
+  if (set === "x-vercel-forwarded-for" || set === "x-real-ip") return set;
+  return env.VERCEL ? "x-vercel-forwarded-for" : "x-real-ip";
+}
+
+/**
+ * The client address for rate limits, read from the trusted header only. IPv6 addresses are cut to
+ * their /64 network, because one user often holds a whole /64.
+ */
+export function clientKey(headers: Headers, header: TrustedIpHeader = trustedIpHeader()): string {
+  const ip = headers.get(header)?.split(",")[0]?.trim() || "unknown";
   return ip.includes(":") ? ipv6Network(ip) : ip;
 }
 

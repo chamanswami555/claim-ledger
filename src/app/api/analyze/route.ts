@@ -6,6 +6,12 @@ import { allow, clientKey } from "@/lib/server/rateLimit";
 
 export const maxDuration = 120;
 
+/**
+ * One deadline for the whole request, passed to every model call. On Vercel it ends the run
+ * before the platform cuts the function at maxDuration, so the page gets a clear message.
+ */
+const DEADLINE_MS = process.env.VERCEL ? 110_000 : 300_000;
+
 const WINDOW = 10 * 60_000;
 /** Runs that call the paid model share one bucket per client, and one cap per server instance. */
 function paidRunAllowed(ip: string): boolean {
@@ -58,7 +64,7 @@ export async function POST(request: Request): Promise<Response> {
     async start(controller) {
       const emit = (e: AgentEvent) => controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
       try {
-        await runAnalysis(input, emit, request.signal);
+        await runAnalysis(input, emit, AbortSignal.any([request.signal, AbortSignal.timeout(DEADLINE_MS)]));
       } catch {
         // No document content goes to the log.
         console.error("analyze: unexpected failure");
